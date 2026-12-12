@@ -2,6 +2,9 @@ import { createApp } from './app.js';
 import { parseEnv } from './config/index.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { AuthService } from './modules/auth/auth.service.js';
+import { createEventRouter } from './modules/events/event.routes.js';
+import { MongooseEventRepository } from './modules/events/event.repository.js';
+import { EventService } from './modules/events/event.service.js';
 import { MongooseUserRepository } from './modules/users/user.repository.js';
 import { connectToDatabase, disconnectFromDatabase, pingDatabase } from './shared/db.js';
 import { createLogger } from './shared/logger.js';
@@ -37,6 +40,10 @@ async function startServer(): Promise<void> {
     ...(config.cookieDomain ? { cookieDomain: config.cookieDomain } : {}),
   });
 
+  const eventRepository = new MongooseEventRepository();
+  const eventService = new EventService({ eventRepository });
+  const eventRouter = createEventRouter({ eventService });
+
   const app = createApp({
     corsOrigins: config.corsOrigins,
     logger,
@@ -44,6 +51,7 @@ async function startServer(): Promise<void> {
     checkDatabaseReady: pingDatabase,
     registerRoutes: (router) => {
       router.use('/api/auth', authRouter);
+      router.use('/api/events', eventRouter);
     },
   });
 
