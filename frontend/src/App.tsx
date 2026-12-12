@@ -13,6 +13,7 @@ const EventDetailPage = lazy(() => import('./pages/EventDetailPage'));
 const MyBookingsPage = lazy(() => import('./pages/MyBookingsPage'));
 const BookingDetailPage = lazy(() => import('./pages/BookingDetailPage'));
 const AdminPage = lazy(() => import('./pages/AdminPage'));
+const AdminAuditPage = lazy(() => import('./pages/AdminAuditPage'));
 const AdminBookingsPage = lazy(() => import('./pages/AdminBookingsPage'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
@@ -36,6 +37,7 @@ export function AppRoutes() {
 
           <Route element={<RequireRole allowedRoles={['admin']} />}>
             <Route path="admin" element={<AdminPage />} />
+            <Route path="admin/audit" element={<AdminAuditPage />} />
             <Route path="admin/events/:id/bookings" element={<AdminBookingsPage />} />
           </Route>
 

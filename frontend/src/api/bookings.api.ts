@@ -1,5 +1,10 @@
 import { apiGet, apiPost } from './client';
-import type { BookingRecord, BookingStatus, PaginatedResponse } from './types';
+import type {
+  AdminBookingAuditRecord,
+  BookingRecord,
+  BookingStatus,
+  PaginatedResponse,
+} from './types';
 
 export interface MyBookingsParams {
   cursor?: string;
@@ -61,4 +66,16 @@ export function cancelEventBookings(
   return apiPost<{ cancelledCount: number; restoredSeats: number }>(
     `/events/${eventId}/cancel-bookings`,
   );
+}
+
+export function fetchAdminBookingAudit(
+  params: MyBookingsParams = {},
+): Promise<PaginatedResponse<AdminBookingAuditRecord>> {
+  return apiGet<PaginatedResponse<AdminBookingAuditRecord>>('/bookings/audit', {
+    params: {
+      ...(params.cursor ? { cursor: params.cursor } : {}),
+      ...(params.limit !== undefined ? { limit: params.limit } : {}),
+      ...(params.status ? { status: params.status } : {}),
+    },
+  });
 }

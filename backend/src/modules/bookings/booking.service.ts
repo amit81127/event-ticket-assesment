@@ -3,6 +3,7 @@ import { ForbiddenError, NotFoundError } from '../../shared/errors.js';
 import type { UserRole } from '../../shared/middleware/auth.js';
 import { decodeDateIdCursor, type PaginatedResult } from '../../shared/pagination.js';
 import type {
+  AdminBookingAuditRecord,
   BookingRecord,
   BookingRepository,
   CancelAllForEventResult,
@@ -89,6 +90,15 @@ export class BookingService {
   ): Promise<PaginatedResult<BookingRecord>> {
     const decodedCursor = query.cursor ? decodeDateIdCursor(query.cursor) : undefined;
     return this.bookingRepository.findByEvent(eventId, {
+      ...(query.status !== undefined ? { status: query.status } : {}),
+      ...(decodedCursor !== undefined ? { cursor: decodedCursor } : {}),
+      limit: query.limit,
+    });
+  }
+
+  async getAuditLog(query: BookingListQuery): Promise<PaginatedResult<AdminBookingAuditRecord>> {
+    const decodedCursor = query.cursor ? decodeDateIdCursor(query.cursor) : undefined;
+    return this.bookingRepository.findAllAudit({
       ...(query.status !== undefined ? { status: query.status } : {}),
       ...(decodedCursor !== undefined ? { cursor: decodedCursor } : {}),
       limit: query.limit,

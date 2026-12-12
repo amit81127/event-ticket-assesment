@@ -76,13 +76,21 @@ export function AdminPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
-        >
-          Create Event
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/admin/audit"
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-100"
+          >
+            User &amp; Ticket Audit Log
+          </Link>
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700"
+          >
+            Create Event
+          </button>
+        </div>
       </div>
 
       {successNotice && (

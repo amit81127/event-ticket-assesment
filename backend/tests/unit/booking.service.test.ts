@@ -31,6 +31,7 @@ function createStubBookingRepo(overrides: Partial<BookingRepository> = {}): Book
     findById: vi.fn(),
     findByUser: vi.fn(),
     findByEvent: vi.fn(),
+    findAllAudit: vi.fn(),
     cancelByOwnerTransaction: vi.fn(),
     cancelAllForEventTransaction: vi.fn(),
     ...overrides,

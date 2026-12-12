@@ -92,6 +92,19 @@ export function createBookingRouter(options: BookingRouterOptions): Router {
   );
 
   router.get(
+    '/bookings/audit',
+    auth,
+    requireRole('admin'),
+    validate({ query: bookingListQuerySchema }),
+    async (req, res) => {
+      const result = await options.bookingService.getAuditLog(
+        req.query as unknown as BookingListQuery,
+      );
+      res.status(200).json(result);
+    },
+  );
+
+  router.get(
     '/bookings/:id',
     auth,
     validate({ params: bookingIdParamSchema }),
