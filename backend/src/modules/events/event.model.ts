@@ -1,0 +1,109 @@
+import { model, models, Schema, type HydratedDocument, type Model, type Types } from 'mongoose';
+
+export const EVENT_CATEGORIES = ['concert', 'conference', 'sports', 'theatre'] as const;
+export type EventCategory = (typeof EVENT_CATEGORIES)[number];
+
+export interface EventDocument {
+  _id: Types.ObjectId;
+  code: string;
+  name: string;
+  venue: string;
+  category: EventCategory;
+  startsAt: Date;
+  price: number;
+  totalSeats: number;
+  availableSeats: number;
+  isArchived: boolean;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type HydratedEventDocument = HydratedDocument<EventDocument>;
+
+const isInteger = {
+  validator: (value: number): boolean => Number.isInteger(value),
+  message: 'Value must be an integer',
+};
+
+const eventSchema = new Schema<EventDocument>(
+  {
+    code: {
+      type: String,
+      required: true,
+      trim: true,
+      uppercase: true,
+    },
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    venue: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    category: {
+      type: String,
+      enum: EVENT_CATEGORIES,
+      required: true,
+    },
+    startsAt: {
+      type: Date,
+      required: true,
+    },
+    price: {
+      type: Number,
+      required: true,
+      min: 0,
+      validate: isInteger,
+    },
+    totalSeats: {
+      type: Number,
+      required: true,
+      min: 1,
+      validate: isInteger,
+    },
+    availableSeats: {
+      type: Number,
+      required: true,
+      min: 0,
+      validate: [
+        isInteger,
+        {
+          validator: function (this: EventDocument, value: number): boolean {
+            return typeof this.totalSeats !== 'number' || value <= this.totalSeats;
+          },
+          message: 'availableSeats cannot exceed totalSeats',
+        },
+      ],
+    },
+    isArchived: {
+      type: Boolean,
+      default: false,
+      required: true,
+    },
+    version: {
+      type: Number,
+      default: 1,
+      min: 1,
+      required: true,
+      validate: isInteger,
+    },
+  },
+  {
+    timestamps: true,
+    versionKey: false,
+  },
+);
+
+// ESR-ordered indexes (Equality -> Sort -> Range)
+eventSchema.index({ code: 1 }, { unique: true });
+eventSchema.index({ isArchived: 1, startsAt: 1, _id: 1 });
+eventSchema.index({ isArchived: 1, category: 1, startsAt: 1, _id: 1 });
+eventSchema.index({ isArchived: 1, price: 1, startsAt: 1 });
+
+export const EventModel: Model<EventDocument> =
+  (models['Event'] as Model<EventDocument> | undefined) ??
+  model<EventDocument>('Event', eventSchema);

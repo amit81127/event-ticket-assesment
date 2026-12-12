@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "create-admin": "tsx scripts/create-admin.ts"
+    "create-admin": "tsx scripts/create-admin.ts",
+    "sync-indexes": "tsx scripts/sync-indexes.ts"
   },
   "dependencies": {
     "bcrypt": "^5.1.1",
