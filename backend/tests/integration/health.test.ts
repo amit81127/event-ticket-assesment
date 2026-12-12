@@ -3,6 +3,19 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 
 describe('Health probes (integration)', () => {
+  it('GET /health returns 200 with success, message, and current environment', async () => {
+    const app = createApp({ nodeEnv: 'production' });
+
+    const response = await request(app).get('/health');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      success: true,
+      message: 'Event Ticket API is running',
+      environment: 'production',
+    });
+  });
+
   it('GET /api/health/live returns 200 even when DB is down or shutting down', async () => {
     const app = createApp({
       isShuttingDown: () => true,

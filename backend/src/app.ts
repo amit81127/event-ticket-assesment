@@ -15,6 +15,7 @@ import { createErrorHandler, notFoundHandler } from './shared/middleware/errorHa
 import { createRateLimit } from './shared/middleware/rateLimit.js';
 
 export interface CreateAppOptions {
+  nodeEnv?: string;
   corsOrigins?: string[];
   logger?: Logger;
   isShuttingDown?: () => boolean;
@@ -27,6 +28,7 @@ const ALLOWED_CORS_HEADERS = ['Content-Type', 'Authorization', 'X-CSRF-Token', '
 
 export function createApp(options: CreateAppOptions = {}): Express {
   const app = express();
+  const nodeEnv = options.nodeEnv ?? process.env['NODE_ENV'] ?? 'development';
   const logger = options.logger ?? createLogger();
   const isShuttingDown = options.isShuttingDown ?? (() => false);
   const checkDatabaseReady = options.checkDatabaseReady ?? pingDatabase;
@@ -95,6 +97,14 @@ export function createApp(options: CreateAppOptions = {}): Express {
       },
     }),
   );
+
+  app.get('/health', (_req: Request, res: Response) => {
+    res.status(200).json({
+      success: true,
+      message: 'Event Ticket API is running',
+      environment: nodeEnv,
+    });
+  });
 
   app.get('/api/health/live', (_req: Request, res: Response) => {
     res.status(200).json({ status: 'ok' });
