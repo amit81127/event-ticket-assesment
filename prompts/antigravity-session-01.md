@@ -219,3 +219,18 @@ Run tests, lint, and typecheck. Report changed files and results.
 Follow the existing architecture and reuse previous modules. Do not add unrelated features.
 
 Run tests, lint, and typecheck. Report changed files and results.
+
+16-Implement **Phase 13: Frontend Shell & Typed API Client** from `ARCHITECTURE.md` only.
+
+1. Set up the frontend application structure.
+2. Configure React Router for page navigation.
+3. Create a common layout with header, footer, and main content area.
+4. Set up a typed API client using Axios.
+5. Configure the backend base URL using environment variables.
+6. Add common API error handling and response types.
+7. Create reusable loading and error components.
+8. Add basic frontend tests.
+
+Follow the existing architecture and reuse previous phases. Do not implement authentication pages or event booking UI yet.
+
+Run tests, lint, and typecheck. Report changed files and results.
