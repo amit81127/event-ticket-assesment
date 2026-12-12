@@ -31,6 +31,21 @@ const envSchema = z.object({
     .optional()
     .transform((value) => (value && value.length > 0 ? value : undefined)),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  CLOUDINARY_CLOUD_NAME: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value && value.length > 0 ? value : undefined)),
+  CLOUDINARY_API_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value && value.length > 0 ? value : undefined)),
+  CLOUDINARY_API_SECRET: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value && value.length > 0 ? value : undefined)),
 });
 
 export type LogLevel = z.infer<typeof envSchema>['LOG_LEVEL'];
@@ -44,6 +59,11 @@ export interface AppConfig {
   corsOrigins: string[];
   cookieDomain?: string;
   logLevel: LogLevel;
+  cloudinary?: {
+    cloudName: string;
+    apiKey: string;
+    apiSecret: string;
+  };
 }
 
 /**
@@ -65,6 +85,15 @@ export function parseEnv(rawEnv: Record<string, string | undefined> = process.en
     .map((origin) => origin.trim())
     .filter((origin) => origin.length > 0);
 
+  const cloudinary =
+    parsed.CLOUDINARY_CLOUD_NAME && parsed.CLOUDINARY_API_KEY && parsed.CLOUDINARY_API_SECRET
+      ? {
+          cloudName: parsed.CLOUDINARY_CLOUD_NAME,
+          apiKey: parsed.CLOUDINARY_API_KEY,
+          apiSecret: parsed.CLOUDINARY_API_SECRET,
+        }
+      : undefined;
+
   return {
     nodeEnv: parsed.NODE_ENV,
     port: parsed.PORT,
@@ -74,5 +103,6 @@ export function parseEnv(rawEnv: Record<string, string | undefined> = process.en
     corsOrigins,
     ...(parsed.COOKIE_DOMAIN !== undefined ? { cookieDomain: parsed.COOKIE_DOMAIN } : {}),
     logLevel: parsed.LOG_LEVEL,
+    ...(cloudinary !== undefined ? { cloudinary } : {}),
   };
 }

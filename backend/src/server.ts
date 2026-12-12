@@ -49,6 +49,7 @@ async function startServer(): Promise<void> {
     eventService,
     jwtSecret: config.jwtSecret,
     corsOrigins: config.corsOrigins,
+    ...(config.cloudinary ? { cloudinary: config.cloudinary } : {}),
   });
 
   const bookingRepository = new MongooseBookingRepository();

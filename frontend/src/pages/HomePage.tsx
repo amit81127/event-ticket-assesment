@@ -1,7 +1,10 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import gsap from 'gsap';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { fetchEvents, type EventSearchParams } from '../api/events.api';
 import type { PublicEvent } from '../api/types';
+import heroFestivalImg from '../assets/hero-festival.jpg';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { EventCard } from '../components/EventCard';
 import {
@@ -9,8 +12,9 @@ import {
   type EventFilterValues,
   type EventSortOption,
 } from '../components/eventFilters';
-import { LoadingSpinner } from '../components/LoadingSpinner';
 import { SearchFilters } from '../components/SearchFilters';
+import { SkeletonRow } from '../components/SkeletonCard';
+import { usePageMeta } from '../utils/usePageMeta';
 
 const PAGE_LIMIT = 12;
 
@@ -62,8 +66,35 @@ function sortEvents(events: PublicEvent[], sortBy: EventSortOption): PublicEvent
 }
 
 export function HomePage() {
+  usePageMeta(
+    'Eventix — Your Gateway to Festivals & Events',
+    'Discover and book tickets for upcoming live concerts, music festivals, conferences, sports, and theatre events.',
+  );
+
   const [filters, setFilters] = useState<EventFilterValues>(INITIAL_FILTER_VALUES);
   const queryParams = useMemo(() => toSearchParams(filters), [filters]);
+  const heroRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const container = heroRef.current;
+    if (!container) {
+      return;
+    }
+    try {
+      const ctx = gsap.context(() => {
+        gsap.fromTo(
+          '.hero-stagger',
+          { y: 22, opacity: 0 },
+          { y: 0, opacity: 1, duration: 0.7, stagger: 0.12, ease: 'power3.out' },
+        );
+      }, container);
+      return () => {
+        ctx.revert();
+      };
+    } catch {
+      return undefined;
+    }
+  }, []);
 
   const {
     data,
@@ -93,83 +124,191 @@ export function HomePage() {
     return sortEvents(raw, filters.sortBy);
   }, [data, filters.sortBy]);
 
+  const popularEvents = useMemo(
+    () =>
+      [...allEvents].sort(
+        (a, b) => b.totalSeats - b.availableSeats - (a.totalSeats - a.availableSeats),
+      ),
+    [allEvents],
+  );
+
+  const nearbyEvents = useMemo(() => [...allEvents].reverse(), [allEvents]);
+
+  const hasActiveFilters = Boolean(
+    filters.q.trim() ||
+    filters.category ||
+    filters.fromDate ||
+    filters.toDate ||
+    filters.minPriceDollars.trim() ||
+    filters.maxPriceDollars.trim(),
+  );
+
   return (
-    <section className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-          Upcoming Events
-        </h1>
-        <p className="text-sm text-slate-600">
-          Browse upcoming concerts, conferences, sports, and theatre events.
-        </p>
-      </div>
+    <div ref={heroRef} className="bg-[#FFFFFF]">
+      <section className="relative flex min-h-[520px] items-center justify-center overflow-hidden bg-[#142B3B] px-4 pt-24 pb-28 sm:min-h-[560px]">
+        <img
+          src={heroFestivalImg}
+          alt="Live festival concert crowd"
+          className="absolute inset-0 h-full w-full object-cover object-center"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-b from-[#142B3B]/80 via-[#142B3B]/55 to-[#142B3B]/85"
+        />
 
-      <SearchFilters
-        values={filters}
-        onApply={(next) => {
-          setFilters(next);
-        }}
-        onSortChange={(sortBy) => {
-          setFilters((prev) => ({ ...prev, sortBy }));
-        }}
-        onReset={() => {
-          setFilters(INITIAL_FILTER_VALUES);
-        }}
-      />
+        <div className="relative z-10 mx-auto max-w-4xl text-center text-white">
+          <h1 className="hero-stagger text-3xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl">
+            Your Gateway to Festivals &amp; Events
+          </h1>
+          <p className="hero-stagger mx-auto mt-4 max-w-2xl text-base text-white/90 sm:text-lg">
+            From music festivals to local fairs, discover unforgettable experiences near you
+          </p>
+        </div>
+      </section>
 
-      {isLoading && <LoadingSpinner label="Loading upcoming events..." />}
-
-      {isError && (
-        <ErrorBanner
-          error={error}
-          onRetry={() => {
-            void refetch();
+      <div className="hero-stagger relative z-20 mx-auto -mt-14 max-w-5xl px-4 sm:px-6">
+        <SearchFilters
+          values={filters}
+          onApply={(next) => {
+            setFilters(next);
+          }}
+          onSortChange={(sortBy) => {
+            setFilters((prev) => ({ ...prev, sortBy }));
+          }}
+          onReset={() => {
+            setFilters(INITIAL_FILTER_VALUES);
           }}
         />
-      )}
+      </div>
 
-      {!isLoading && !isError && allEvents.length === 0 && (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
-          <p className="text-base font-semibold text-slate-900">No upcoming events found</p>
-          <p className="mt-1 text-sm text-slate-600">
-            Try adjusting your search keywords, category, dates, or price range.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setFilters(INITIAL_FILTER_VALUES);
-            }}
-            className="mt-4 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
-          >
-            Clear filters
-          </button>
-        </div>
-      )}
-
-      {allEvents.length > 0 && (
-        <>
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {allEvents.map((event) => (
-              <EventCard key={event.id} event={event} />
-            ))}
+      <div className="mx-auto max-w-7xl space-y-14 px-4 py-12 sm:px-6">
+        <section id="upcoming-events" className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-2xl font-bold tracking-tight text-[#17212B]">Upcoming Events</h3>
+              <p className="text-sm text-[#718096]">
+                {hasActiveFilters
+                  ? 'Filtered live event catalog'
+                  : 'Curated live concerts, conferences, sports, and theatre'}
+              </p>
+            </div>
+            <div className="flex items-center gap-4">
+              {hasNextPage ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void fetchNextPage();
+                  }}
+                  disabled={isFetchingNextPage}
+                  className="text-sm font-semibold text-[#142B3B] hover:text-[#E63946] disabled:opacity-60"
+                >
+                  {isFetchingNextPage ? 'Loading more...' : 'View more →'}
+                </button>
+              ) : (
+                <Link
+                  to="/events"
+                  className="text-sm font-semibold text-[#142B3B] hover:text-[#E63946]"
+                >
+                  View all events →
+                </Link>
+              )}
+            </div>
           </div>
 
-          {hasNextPage && (
-            <div className="flex justify-center pt-2">
-              <button
-                type="button"
-                disabled={isFetchingNextPage}
-                onClick={() => {
-                  void fetchNextPage();
-                }}
-                className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {isFetchingNextPage ? 'Loading more...' : 'Load More'}
-              </button>
+          {isLoading ? (
+            <SkeletonRow label="Loading upcoming events..." />
+          ) : isError ? (
+            <ErrorBanner
+              error={error}
+              onRetry={() => {
+                void refetch();
+              }}
+            />
+          ) : allEvents.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-[#F5F7F8] p-10 text-center">
+              <p className="text-base font-semibold text-[#17212B]">No upcoming events found</p>
+              <p className="mt-1 text-sm text-[#718096]">
+                {hasActiveFilters
+                  ? 'Try adjusting or resetting your search filters.'
+                  : 'Check back soon for new upcoming events.'}
+              </p>
             </div>
+          ) : (
+            <>
+              <div
+                className={
+                  hasActiveFilters
+                    ? 'grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4'
+                    : 'no-scrollbar flex snap-x gap-5 overflow-x-auto pb-2'
+                }
+              >
+                {allEvents.map((event) => (
+                  <EventCard
+                    key={event.id}
+                    event={event}
+                    layout={hasActiveFilters ? 'grid' : 'carousel'}
+                  />
+                ))}
+              </div>
+
+              {hasNextPage ? (
+                <div className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void fetchNextPage();
+                    }}
+                    disabled={isFetchingNextPage}
+                    className="rounded-full border border-slate-300 bg-white px-6 py-2.5 text-sm font-semibold text-[#142B3B] shadow-sm transition-colors hover:bg-[#F5F7F8] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {isFetchingNextPage ? 'Loading more...' : 'Load More'}
+                  </button>
+                </div>
+              ) : null}
+            </>
           )}
-        </>
-      )}
-    </section>
+        </section>
+
+        {!isLoading && !isError && !hasActiveFilters && allEvents.length > 2 ? (
+          <>
+            <section id="categories" className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-2xl font-bold tracking-tight text-[#17212B]">
+                    Popular Events
+                  </h3>
+                  <p className="text-sm text-[#718096]">Most booked experiences filling up fast</p>
+                </div>
+              </div>
+              <div className="no-scrollbar flex snap-x gap-5 overflow-x-auto pb-2">
+                {popularEvents.map((event) => (
+                  <EventCard key={`popular-${event.id}`} event={event} layout="carousel" />
+                ))}
+              </div>
+            </section>
+
+            <section id="events-near-you" className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-2xl font-bold tracking-tight text-[#17212B]">
+                    Events Near You
+                  </h3>
+                  <p className="text-sm text-[#718096]">
+                    Discover live venues and stages across your city
+                  </p>
+                </div>
+              </div>
+              <div className="no-scrollbar flex snap-x gap-5 overflow-x-auto pb-2">
+                {nearbyEvents.map((event) => (
+                  <EventCard key={`nearby-${event.id}`} event={event} layout="carousel" />
+                ))}
+              </div>
+            </section>
+          </>
+        ) : null}
+      </div>
+    </div>
   );
 }
+
+export default HomePage;

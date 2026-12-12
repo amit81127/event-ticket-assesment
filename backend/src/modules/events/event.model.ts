@@ -15,6 +15,7 @@ export interface EventDocument {
   price: number;
   totalSeats: number;
   availableSeats: number;
+  imageUrl?: string;
   isArchived: boolean;
   version: number;
   createdAt: Date;
@@ -60,6 +61,10 @@ const eventSchema = new Schema<EventDocument>(
       required: true,
       min: 0,
       validate: isInteger,
+    },
+    imageUrl: {
+      type: String,
+      trim: true,
     },
     totalSeats: {
       type: Number,

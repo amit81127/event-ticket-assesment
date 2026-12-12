@@ -102,10 +102,17 @@ List endpoints (`GET /events`, `GET /events/search`, `GET /bookings/me`, `GET /e
 - **Response (`200`):** `PublicEvent` (`id`, `code`, `name`, `venue`, `category`, `startsAt`, `price`, `totalSeats`, `availableSeats`, `version`, `isArchived`).
 - **Errors:** `404` event not found.
 
+### `POST /api/events/upload-signature`
+
+- **Access:** Admin (`role: admin`)
+- **Purpose:** Generates signed direct-upload parameters (`cloudName`, `apiKey`, `timestamp`, `signature`, `folder`) for Cloudinary image uploads.
+- **Response (`200`):** `{ "cloudName": "...", "apiKey": "...", "timestamp": 1700000000, "signature": "...", "folder": "event-tickets/events" }`
+- **Errors:** `401`/`403` auth/role error, `503` (`CLOUDINARY_NOT_CONFIGURED`) if Cloudinary env vars are not set.
+
 ### `POST /api/events`
 
 - **Access:** Admin (`role: admin`)
-- **Body:** `{ "code": "ROCK-2027", "name": "...", "venue": "...", "category": "concert", "startsAt": "2027-05-01T19:00:00.000Z", "price": 5000, "totalSeats": 100 }`
+- **Body:** `{ "code": "ROCK-2027", "name": "...", "venue": "...", "category": "concert", "startsAt": "2027-05-01T19:00:00.000Z", "price": 5000, "totalSeats": 100, "imageUrl"?: "https://res.cloudinary.com/..." }`
   - `price` is integer cents (`>= 0`).
   - `startsAt` must be in the future.
 - **Response (`201`):** Created `PublicEvent`
@@ -166,6 +173,7 @@ List endpoints (`GET /events`, `GET /events/search`, `GET /bookings/me`, `GET /e
 - **Response (`200`):** `{ "items": [AdminBookingAuditRecord], "nextCursor": string | null, "hasMore": boolean }` — includes all booking fields (`id`, `userId`, `eventSnapshot`, `tickets`, `unitPrice`, `totalPrice`, `status`, `idempotencyKey`, `bookedAt`, `cancelledAt`) enriched with `userEmail` and `userRole`.
 
 ### `GET /api/bookings/audit`
+
 - **Access:** Admin (`role: admin`)
 - **Query Params:** `cursor`, `limit`, `status` (`confirmed` | `cancelled`)
 - **Response (`200`):** `{ "items": [AdminBookingAuditRecord], "nextCursor": string | null, "hasMore": boolean }` — includes all booking fields (`id`, `userId`, `eventSnapshot`, `tickets`, `unitPrice`, `totalPrice`, `status`, `idempotencyKey`, `bookedAt`, `cancelledAt`) enriched with `userEmail` and `userRole`.

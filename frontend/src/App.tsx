@@ -6,8 +6,10 @@ import { AuthProvider } from './auth/AuthProvider';
 import { RequireAuth, RequireRole } from './auth/RouteGuards';
 import { Layout } from './components/Layout';
 import { LoadingSpinner } from './components/LoadingSpinner';
+import { ToastProvider } from './components/Toast';
 import { HomePage } from './pages/HomePage';
 
+const EventsPage = lazy(() => import('./pages/EventsPage'));
 const PlaceholderPage = lazy(() => import('./pages/PlaceholderPage'));
 const EventDetailPage = lazy(() => import('./pages/EventDetailPage'));
 const MyBookingsPage = lazy(() => import('./pages/MyBookingsPage'));
@@ -26,6 +28,7 @@ export function AppRoutes() {
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
+          <Route path="events" element={<EventsPage />} />
           <Route path="events/:id" element={<EventDetailPage />} />
           <Route path="login" element={<LoginPage />} />
           <Route path="register" element={<RegisterPage />} />
@@ -59,11 +62,13 @@ export function AppRoutes() {
 export function App({ queryClient = defaultQueryClient }: { queryClient?: QueryClient }) {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <BrowserRouter>
-          <AppRoutes />
-        </BrowserRouter>
-      </AuthProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <AppRoutes />
+          </BrowserRouter>
+        </AuthProvider>
+      </ToastProvider>
     </QueryClientProvider>
   );
 }

@@ -38,6 +38,7 @@ export const createEventSchema = z
     startsAt: z.coerce.date(),
     price: z.number().int().min(0),
     totalSeats: z.number().int().min(1),
+    imageUrl: z.string().trim().url().max(2048).optional(),
   })
   .strict();
 
@@ -51,6 +52,7 @@ export const updateEventSchema = z
     startsAt: z.coerce.date().optional(),
     price: z.number().int().min(0).optional(),
     totalSeats: z.number().int().min(1).optional(),
+    imageUrl: z.union([z.string().trim().url().max(2048), z.literal('')]).optional(),
   })
   .strict();
 

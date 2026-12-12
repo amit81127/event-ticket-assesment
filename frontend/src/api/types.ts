@@ -23,6 +23,7 @@ export interface PublicEvent {
   price: number;
   totalSeats: number;
   availableSeats: number;
+  imageUrl?: string;
   version: number;
 }
 
