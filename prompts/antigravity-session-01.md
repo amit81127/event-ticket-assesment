@@ -251,3 +251,16 @@ Follow the existing architecture and reuse previous phases. Do not implement the
 
 Run tests, lint, and typecheck. Report changed files and results.
 
+18-Implement **Phase 15: Frontend Public Catalog (Home)** from `ARCHITECTURE.md` only.
+
+1. Create the public Home page.
+2. Fetch and display events using the public events API.
+3. Add event cards with relevant event details.
+4. Implement pagination, filtering, and sorting.
+5. Add loading, empty, and error states.
+6. Make the page responsive for mobile, tablet, and desktop.
+7. Add tests for event listing, filtering, and pagination.
+
+Follow the existing architecture and reuse previous frontend components and API client. Do not implement event details or booking functionality yet.
+
+Run tests, lint, and typecheck. Report changed files and results.

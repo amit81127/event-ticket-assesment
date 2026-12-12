@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as authApi from '../src/api/auth.api';
+import * as eventsApi from '../src/api/events.api';
 import { ApiError } from '../src/api/client';
 import { createAppQueryClient } from '../src/api/queryClient';
 import { App, AppRoutes } from '../src/App';
@@ -16,6 +17,11 @@ describe('Frontend Shell & Shared Components', () => {
     vi.spyOn(authApi, 'fetchCurrentUser').mockRejectedValue(
       new ApiError(401, 'UNAUTHORIZED', 'Not signed in'),
     );
+    vi.spyOn(eventsApi, 'fetchEvents').mockResolvedValue({
+      items: [],
+      nextCursor: null,
+      hasMore: false,
+    });
   });
 
   it('renders Layout header, footer, navigation links, and HomePage', () => {

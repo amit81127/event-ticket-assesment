@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as authApi from '../src/api/auth.api';
+import * as eventsApi from '../src/api/events.api';
 import { ApiError, getAccessToken, setAccessToken } from '../src/api/client';
 import { createAppQueryClient } from '../src/api/queryClient';
 import { AppRoutes } from '../src/App';
@@ -25,6 +26,11 @@ describe('Auth Context, Route Guards & Auth Pages', () => {
     vi.restoreAllMocks();
     setAccessToken(null);
     sessionStorage.clear();
+    vi.spyOn(eventsApi, 'fetchEvents').mockResolvedValue({
+      items: [],
+      nextCursor: null,
+      hasMore: false,
+    });
   });
 
   it('redirects unauthenticated users from /bookings and /admin to /login', async () => {
