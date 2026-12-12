@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import eventixLogo from '../assets/eventix-logo.png';
 import { useAuth } from '../auth/authContext';
 
 function pillNavClass(isActive: boolean): string {
@@ -38,12 +39,9 @@ export function Layout() {
           <Link
             to="/"
             aria-label="Event Ticket Booking"
-            className="flex items-center gap-2.5 text-white"
+            className="flex items-center rounded-xl bg-white px-2.5 py-1 shadow-md transition-transform hover:scale-[1.02]"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#258F91] text-lg font-extrabold text-white shadow-md">
-              e
-            </span>
-            <span className="hidden text-base font-bold tracking-tight sm:inline">Eventix</span>
+            <img src={eventixLogo} alt="Eventix logo" className="h-8 w-auto object-contain" />
           </Link>
 
           <nav
@@ -216,11 +214,11 @@ export function Layout() {
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
           <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-3 sm:col-span-2">
-              <Link to="/" className="flex items-center gap-2.5 text-white">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#258F91] text-base font-extrabold text-white">
-                  e
-                </span>
-                <span className="text-lg font-bold tracking-tight">Eventix</span>
+              <Link
+                to="/"
+                className="inline-flex w-fit items-center rounded-xl bg-white px-3 py-1.5 shadow-sm"
+              >
+                <img src={eventixLogo} alt="Eventix logo" className="h-8 w-auto object-contain" />
               </Link>
               <p className="max-w-md text-sm text-white/75">
                 Your gateway to live concerts, festivals, conferences, sports, and theatre with

@@ -1,5 +1,4 @@
-
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 
 import { BookingModel } from '../modules/bookings/booking.model.js';
@@ -9,15 +8,9 @@ import { UserModel } from '../modules/users/user.model.js';
 const BCRYPT_COST = 10;
 
 const adminInputSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .email('Valid email is required'),
+  email: z.email('Valid email is required').trim().toLowerCase(),
 
-  password: z
-    .string()
-    .min(8, 'Password must be at least 8 characters long'),
+  password: z.string().min(8, 'Password must be at least 8 characters long'),
 });
 
 export interface EnsureAdminResult {
@@ -36,10 +29,7 @@ export async function ensureAdminUser(
     password: rawPassword,
   });
 
-  const passwordHash = await bcrypt.hash(
-    parsed.password,
-    BCRYPT_COST,
-  );
+  const passwordHash = await bcrypt.hash(parsed.password, BCRYPT_COST);
 
   const existing = await UserModel.findOne({
     email: parsed.email,

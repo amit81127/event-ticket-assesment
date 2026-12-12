@@ -77,11 +77,15 @@ const eventSchema = new Schema<EventDocument>(
       required: true,
       min: 0,
       validate: {
-        validator: function (this: EventDocument, value: number): boolean {
-          return (
-            Number.isInteger(value) &&
-            (typeof this.totalSeats !== 'number' || value <= this.totalSeats)
-          );
+        validator: function (this: unknown, value: number): boolean {
+          if (!Number.isInteger(value)) {
+            return false;
+          }
+          const maybeTotalSeats =
+            typeof this === 'object' && this !== null && 'totalSeats' in this
+              ? (this as { totalSeats?: unknown }).totalSeats
+              : undefined;
+          return typeof maybeTotalSeats !== 'number' || value <= maybeTotalSeats;
         },
         message: 'availableSeats must be an integer and cannot exceed totalSeats',
       },

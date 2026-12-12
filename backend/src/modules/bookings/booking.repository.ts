@@ -160,31 +160,23 @@ export class MongooseBookingRepository implements BookingRepository {
         }
 
         try {
-          const [created] = await BookingModel.create(
-            [
-              {
-                userId: new mongoose.Types.ObjectId(input.userId),
-                eventId: new mongoose.Types.ObjectId(input.eventId),
-                eventSnapshot: {
-                  code: decremented.code,
-                  name: decremented.name,
-                  venue: decremented.venue,
-                  startsAt: decremented.startsAt,
-                },
-                tickets: input.tickets,
-                unitPrice: decremented.price,
-                totalPrice: decremented.price * input.tickets,
-                status: 'confirmed',
-                ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
-                bookedAt: new Date(input.now.getTime()),
-              },
-            ],
-            { session },
-          );
-
-          if (!created) {
-            throw new Error('Failed to persist booking');
-          }
+          const bookingDoc = new BookingModel({
+            userId: new mongoose.Types.ObjectId(input.userId),
+            eventId: new mongoose.Types.ObjectId(input.eventId),
+            eventSnapshot: {
+              code: decremented.code,
+              name: decremented.name,
+              venue: decremented.venue,
+              startsAt: decremented.startsAt,
+            },
+            tickets: input.tickets,
+            unitPrice: decremented.price,
+            totalPrice: decremented.price * input.tickets,
+            status: 'confirmed',
+            ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
+            bookedAt: input.now,
+          });
+          const created = await bookingDoc.save({ session });
           return toBookingRecord(created);
         } catch (err) {
           if (isDuplicateKeyError(err) && input.idempotencyKey) {
@@ -410,7 +402,7 @@ export class MongooseBookingRepository implements BookingRepository {
             cancelledAt: input.now,
           },
         },
-        { new: true, session },
+        { returnDocument: 'after', session },
       )
         .select(BOOKING_PROJECTION)
         .lean()
