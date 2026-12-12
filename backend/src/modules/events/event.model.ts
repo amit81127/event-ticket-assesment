@@ -87,7 +87,7 @@ const eventSchema = new Schema<EventDocument>(
               : undefined;
           return typeof maybeTotalSeats !== 'number' || value <= maybeTotalSeats;
         },
-        message: 'availableSeats must be an integer and cannot exceed totalSeats',
+        message: 'availableSeats cannot exceed totalSeats (and must be an integer)',
       },
     },
     isArchived: {
