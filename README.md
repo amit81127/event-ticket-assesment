@@ -1,9 +1,9 @@
 # Event Ticket Booking System
 
-Full-stack event ticketing application built with React, TypeScript, Vite, Tailwind CSS, TanStack Query, Node.js, Express 5, MongoDB (Mongoose Replica Set Transactions), and Zod.
+Full-stack event ticketing application built with React, TypeScript, Vite, Tailwind CSS, GSAP, TanStack Query, Node.js, Express 5, MongoDB (Mongoose Replica Set Transactions), Cloudinary, and Zod.
 
 - **Frontend Deployment:** Vercel (`frontend/`)
-- **Backend Deployment:** Render (`backend/`)
+- **Backend Deployment:** Render (`backend/` via `render.yaml`)
 - **Database:** MongoDB Atlas (Replica Set required for multi-document ACID booking & snapshot transactions)
 
 ---
@@ -13,27 +13,32 @@ Full-stack event ticketing application built with React, TypeScript, Vite, Tailw
 ```text
 event-ticket-assesment/
 ├── backend/                # Express 5 + Mongoose + Zod API service
+│   ├── scripts/            # create-admin.ts, sync-indexes.ts
 │   ├── src/
 │   │   ├── config/         # Zod-validated environment configuration
-│   │   ├── modules/        # auth, users, events, bookings
+│   │   ├── modules/        # auth, users, events (Cloudinary signing), bookings
 │   │   ├── shared/         # db pool/retries, LRU cache, clock, logger, errors, middleware
-│   │   ├── app.ts          # Express app shell, CORS, Helmet, health probes
+│   │   ├── app.ts          # Express app shell, CORS, Helmet, gzip compression, health probes
 │   │   └── server.ts       # Bootstrap & graceful SIGTERM/SIGINT drain
 │   ├── tests/              # Unit & mongodb-memory-server replica-set integration tests
 │   └── .env.example
 ├── frontend/               # React 19 + Vite + Tailwind + GSAP + TanStack Query SPA
+│   ├── public/             # favicon.png, robots.txt
 │   ├── src/
 │   │   ├── api/            # Typed Axios client + Cloudinary direct upload
 │   │   ├── auth/           # AuthProvider, context, Protected/Admin route guards
 │   │   ├── components/     # Floating Layout, SearchFilters, EventCard, AdminLayout, Toast, etc.
-│   │   └── pages/          # Home, EventDetail, MyBookings, BookingDetail, Admin, AdminAudit, AdminBookings
+│   │   └── pages/          # Home, Events, EventDetail, MyBookings, BookingDetail, Admin, AdminAudit, AdminBookings
 │   ├── tests/              # Vitest + React Testing Library suites
 │   ├── vercel.json         # SPA rewrites & Content-Security-Policy headers
 │   └── .env.example
 ├── docs/
 │   └── API.md              # Full REST API & pagination contract
+├── loadtests/
+│   └── k6/                 # Grafana k6 load tests (4 events, 1000 users, 1000 bookings)
 ├── prompts/                # Raw unedited AI session prompt logs
-├── .github/workflows/      # CI pipeline (lint, typecheck, test, build)
+├── .github/workflows/      # CI/CD pipeline (lint, typecheck, test, build, Render & Vercel deploy)
+├── render.yaml             # Render Web Service blueprint for backend/
 └── ARCHITECTURE.md         # System design & 20-phase implementation plan
 ```
 
@@ -116,15 +121,12 @@ npm run build
 
 # Formatting Check
 npm run format:check
+
+# Grafana k6 Load Test (4 events, 1000 users, 1000 bookings)
+ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD=YourAdminPassword123! npm run loadtest
 ```
 
-### Latest Verified Verification Summary
-
-- **Backend Tests:** `20` test files passed, `93` tests passed (unit + `mongodb-memory-server` replica-set concurrency, transaction, idempotency, and Supertest HTTP integration tests)
-- **Frontend Tests:** `8` test files passed, `31` tests passed (Vitest + React Testing Library)
-- **Lint (`eslint .`):** Passed across both workspaces with 0 errors
-- **Typecheck (`tsc --noEmit` / `tsc -b --noEmit`):** Passed across both workspaces
-- **Production Builds (`npm run build`):** Passed cleanly (`backend/dist` & `frontend/dist`)
+See [loadtests/k6/README.md](./loadtests/k6/README.md) for Grafana Cloud / Prometheus remote-write streaming and configurable load parameters.
 
 ---
 
@@ -138,12 +140,12 @@ See [docs/API.md](./docs/API.md) for full request/response contracts, cursor pag
 
 ### 1. Backend on Render (Web Service)
 
-1. Create a new **Web Service** in Render connected to this repository.
+1. Create a new **Web Service** in Render connected to this repository (or use [render.yaml](./render.yaml)).
 2. Configure the service settings:
-   - **Root Directory:** `backend`
+   - **Root Directory:** _(leave blank / repo root so npm workspaces & `package-lock.json` resolve cleanly)_
    - **Runtime:** `Node`
-   - **Build Command:** `npm ci && npm run build`
-   - **Start Command:** `npm run start`
+   - **Build Command:** `npm ci && npm run build --workspace=backend`
+   - **Start Command:** `npm start`
    - **Health Check Path:** `/api/health/ready`
 3. Add environment variables in the Render dashboard:
    - `NODE_ENV=production`
@@ -152,6 +154,7 @@ See [docs/API.md](./docs/API.md) for full request/response contracts, cursor pag
    - `JWT_EXPIRES_IN=1h`
    - `CORS_ORIGIN=https://<your-vercel-app>.vercel.app`
    - `LOG_LEVEL=info`
+   - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (optional, for event image uploads)
 
 ### 2. Frontend on Vercel
 
@@ -165,6 +168,27 @@ See [docs/API.md](./docs/API.md) for full request/response contracts, cursor pag
    - `VITE_API_BASE_URL=https://<your-render-service>.onrender.com/api`
 4. `frontend/vercel.json` automatically configures SPA rewrites (`/(.*) -> /index.html`) and security headers (`Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`).
 
+### 3. Production Scripts (`backend/scripts/`)
+
+- **Sync MongoDB Indexes** (recommended before first production traffic since `autoIndex: false` when `NODE_ENV=production`):
+
+  ```bash
+  npm run sync-indexes --workspace=backend
+  ```
+
+- **Create or Promote Admin User:**
+
+  ```bash
+  ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD=StrongPassword123! npm run create-admin --workspace=backend
+  ```
+
+### 4. Automated CI/CD (GitHub Actions)
+
+`.github/workflows/ci.yml` runs formatting, lint, typecheck, tests, and builds on `dev`/`main`, and automatically triggers production deploys on `push` to `main` when the following repository secrets are configured:
+
+- `RENDER_DEPLOY_HOOK_URL` (Render Web Service Deploy Hook)
+- `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` (Vercel CLI production deploy)
+
 ---
 
 ## My AI Usage & Deliverables
@@ -177,6 +201,5 @@ See [docs/API.md](./docs/API.md) for full request/response contracts, cursor pag
 
 ## Known Limitations
 
-- **Dependency Advisories (`npm audit --omit=dev`):** Reports 8 transitive/major-version advisories (`mongodb` via `mongoose@8.13.2`, `tar` via `bcrypt@5.1.1`, `zod@3.24.2`). Fixing these requires major breaking upgrades (`mongoose@9`, `bcrypt@6`, `zod@4`), which were intentionally deferred to avoid breaking changes.
-- **Helper Scripts:** `backend/package.json` references `scripts/create-admin.ts` and `scripts/sync-indexes.ts`, which are not yet implemented in `backend/scripts/`. In production (`autoIndex: false`), ensure indexes are created or run with `autoIndex: true` during initial setup.
+- **Dependency Advisories (`npm audit --omit=dev`):** Reports transitive/major-version advisories (`mongodb` via `mongoose@8.x`, `tar` via `bcrypt@5.x`, `zod@3.x`). Fixing these requires major breaking upgrades (`mongoose@9`, `bcrypt@6`, `zod@4`), which were intentionally deferred to avoid breaking changes.
 - **In-Process LRU Cache:** Catalog read caching (`shared/cache.ts`) is per-instance; horizontal scaling across multiple backend instances would require replacing it with a shared cache such as Redis.

@@ -1,4 +1,4 @@
-import mongoose, { type FilterQuery } from 'mongoose';
+import mongoose, { type QueryFilter } from 'mongoose';
 import { withTransactionRetry } from '../../shared/db.js';
 import {
   ConflictError,
@@ -149,7 +149,7 @@ export class MongooseBookingRepository implements BookingRepository {
             startsAt: { $gt: input.now },
           },
           { $inc: { availableSeats: -input.tickets } },
-          { new: true, session },
+          { returnDocument: 'after', session },
         )
           .select('price code name venue startsAt')
           .lean()
@@ -176,6 +176,8 @@ export class MongooseBookingRepository implements BookingRepository {
                 totalPrice: decremented.price * input.tickets,
                 status: 'confirmed',
                 ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
+                // Mongoose 9 maps Date schema fields to compile-time NativeDate
+                // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
                 bookedAt: input.now,
               },
             ],
@@ -257,10 +259,10 @@ export class MongooseBookingRepository implements BookingRepository {
   }
 
   private async queryPaginatedBookings(
-    baseFilter: FilterQuery<BookingDocument>,
+    baseFilter: QueryFilter<BookingDocument>,
     options: BookingListOptions,
   ): Promise<PaginatedResult<BookingRecord>> {
-    const conditions: FilterQuery<BookingDocument>[] = [baseFilter];
+    const conditions: QueryFilter<BookingDocument>[] = [baseFilter];
     if (options.status) {
       conditions.push({ status: options.status });
     }
@@ -274,7 +276,7 @@ export class MongooseBookingRepository implements BookingRepository {
       });
     }
 
-    const filter: FilterQuery<BookingDocument> =
+    const filter: QueryFilter<BookingDocument> =
       conditions.length === 1 && conditions[0] ? conditions[0] : { $and: conditions };
 
     const docs = await BookingModel.find(filter)
@@ -410,7 +412,7 @@ export class MongooseBookingRepository implements BookingRepository {
             cancelledAt: input.now,
           },
         },
-        { new: true, session },
+        { returnDocument: 'after', session },
       )
         .select(BOOKING_PROJECTION)
         .lean()

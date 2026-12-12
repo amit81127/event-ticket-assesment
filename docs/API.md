@@ -87,13 +87,13 @@ List endpoints (`GET /events`, `GET /events/search`, `GET /bookings/me`, `GET /e
 ### `GET /api/events`
 
 - **Access:** Public (in-process 10s LRU cached)
-- **Query Params:** `cursor`, `limit`, `category` (`concert` | `conference` | `sports` | `theater` | `other`), `from` (ISO date), `to` (ISO date), `minPrice` (cents), `maxPrice` (cents), `sort` (`startsAt` | `price_asc` | `price_desc`).
+- **Query Params:** `cursor`, `limit`, `category` (`concert` | `conference` | `sports` | `theatre`), `from` (ISO date), `to` (ISO date), `minPrice` (cents), `maxPrice` (cents), `sort` (`startsAt` | `price_asc` | `price_desc`).
 - **Response (`200`):** `{ "items": [PublicEvent], "nextCursor": string | null, "hasMore": boolean }`
 
 ### `GET /api/events/search`
 
 - **Access:** Public (in-process 10s LRU cached; mounted before `/events/:id`)
-- **Query Params:** `q` (partial text search on name/venue/code) + same filter/cursor params as `GET /api/events`.
+- **Query Params:** `q` (partial case-insensitive text search on `name`, `venue`, and `code`) + same filter/sort/cursor params as `GET /api/events`.
 - **Response (`200`):** `{ "items": [PublicEvent], "nextCursor": string | null, "hasMore": boolean }`
 
 ### `GET /api/events/:id`

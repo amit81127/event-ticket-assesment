@@ -146,7 +146,7 @@ describe('HomePage Public Catalog', () => {
         nextCursor: null,
         hasMore: false,
       })
-      .mockResolvedValueOnce({
+      .mockResolvedValue({
         items: [FIRST_EVENT],
         nextCursor: null,
         hasMore: false,
@@ -154,11 +154,6 @@ describe('HomePage Public Catalog', () => {
 
     renderHome();
     expect(await screen.findByText('Rockfest Night')).toBeInTheDocument();
-
-    // Sort by price ascending: Cloud Summit ($25) should appear before Rockfest ($75)
-    fireEvent.change(screen.getByLabelText(/sort by/i), { target: { value: 'price-asc' } });
-    const headingsAsc = screen.getAllByRole('heading', { level: 2 }).map((el) => el.textContent);
-    expect(headingsAsc).toEqual(['Cloud Summit', 'Rockfest Night']);
 
     // Load More cursor pagination
     fireEvent.click(screen.getByRole('button', { name: /load more/i }));
@@ -168,6 +163,12 @@ describe('HomePage Public Catalog', () => {
     expect(screen.getByRole('heading', { name: /events near you/i })).toBeInTheDocument();
     expect(fetchSpy).toHaveBeenNthCalledWith(2, { limit: 12, cursor: 'cursor-page-2' });
     expect(screen.queryByRole('button', { name: /load more/i })).not.toBeInTheDocument();
+
+    // Sort by price ascending triggers server-side sort
+    fireEvent.change(screen.getByLabelText(/sort by/i), { target: { value: 'price-asc' } });
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith({ limit: 12, sort: 'price_asc' });
+    });
 
     // Apply category & price filters
     fireEvent.change(screen.getByLabelText(/category/i), { target: { value: 'concert' } });
@@ -181,6 +182,7 @@ describe('HomePage Public Catalog', () => {
         category: 'concert',
         minPrice: 5000,
         maxPrice: 10000,
+        sort: 'price_asc',
       });
     });
   });

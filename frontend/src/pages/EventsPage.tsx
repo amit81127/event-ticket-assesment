@@ -49,6 +49,11 @@ function toSearchParams(filters: EventFilterValues): EventSearchParams {
       params.maxPrice = Math.round(num * 100);
     }
   }
+  if (filters.sortBy === 'price-asc') {
+    params.sort = 'price_asc';
+  } else if (filters.sortBy === 'price-desc') {
+    params.sort = 'price_desc';
+  }
 
   return params;
 }

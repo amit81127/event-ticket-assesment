@@ -1,4 +1,4 @@
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { ConflictError, UnauthorizedError } from '../../shared/errors.js';
 import type { UserRole } from '../../shared/middleware/auth.js';

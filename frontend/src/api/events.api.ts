@@ -8,6 +8,7 @@ export interface EventSearchParams {
   to?: string;
   minPrice?: number;
   maxPrice?: number;
+  sort?: 'startsAt' | 'price_asc' | 'price_desc';
   cursor?: string;
   limit?: number;
 }
@@ -66,6 +67,7 @@ export function fetchEvents(
       ...(params.to ? { to: params.to } : {}),
       ...(params.minPrice !== undefined ? { minPrice: params.minPrice } : {}),
       ...(params.maxPrice !== undefined ? { maxPrice: params.maxPrice } : {}),
+      ...(params.sort ? { sort: params.sort } : {}),
       ...(params.cursor ? { cursor: params.cursor } : {}),
       ...(params.limit !== undefined ? { limit: params.limit } : {}),
     },

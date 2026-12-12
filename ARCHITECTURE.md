@@ -2,30 +2,29 @@
 
 ## 1. Overview
 
-A high-throughput modular monolith: one Express + TypeScript API, one React + TypeScript SPA, and one MongoDB replica set. The API is stateless, optimized for low latency (minimal logical DB operations, lean projections, cursor pagination, Nginx HTTP/2 + upstream keepalive, and a short-TTL in-process catalog cache), and ready to scale horizontally across multiple EC2 instances in multiple Availability Zones when high-availability requirements justify the cost. Microservices, Docker containers, Redis, and load balancers are out of scope for v1 and covered in Section 13.
+A high-throughput modular monolith: one Express + TypeScript API, one React + TypeScript SPA, and one MongoDB replica set. The API is stateless, optimized for low latency (minimal logical DB operations, lean projections, cursor pagination, HTTP `gzip` compression, and a short-TTL in-process catalog cache), and deployed cleanly to **Render** (backend) and **Vercel** (frontend) backed by **MongoDB Atlas**.
 
 ```mermaid
 flowchart LR
     Browser[Browser] -->|HTTP/2 + CDN static files| SPA[React SPA<br/>Vercel / Vite build]
-    Browser -->|HTTP/2 + TLS 1.3 JSON<br/>Bearer JWT or HttpOnly Cookie| Nginx[Nginx on EC2<br/>TLS + gzip + keepalive]
-    Nginx -->|Persistent HTTP localhost<br/>Blue/Green slots 3001/3002| API[Express API<br/>Node.js + systemd on EC2]
-    API -->|Primary writes, auth & catalog| DBPrimary[(MongoDB Primary)]
-    API -.->|Optional non-cached reads| DBSecondary[(MongoDB Replicas)]
+    Browser -->|HTTPS JSON + gzip<br/>Bearer JWT or HttpOnly Cookie| API[Express API<br/>Node.js on Render]
+    API -->|Primary writes, auth & catalog| DBPrimary[(MongoDB Atlas Primary)]
+    API -.->|Optional non-cached reads| DBSecondary[(MongoDB Atlas Replicas)]
 ```
 
 Local development runs the Vite dev server, Node.js Express API, and a local MongoDB Community Server configured as a single-node replica set (`mongod --replSet rs0`)—or a dedicated MongoDB Atlas dev cluster—with no Docker required. MongoDB multi-document transactions require a replica set, so a standalone uninitialized `mongod` will not work.
 
 ## 2. Technology choices
 
-| Layer | Choice | Performance & Architectural Reason |
-|---|---|---|
-| Frontend | React, TypeScript, Vite, Tailwind CSS, TanStack Query | Route-level code splitting, query caching, hover prefetching |
-| Backend | Node.js 26 Active LTS (Node.js 24 Maintenance LTS fallback if a dependency lacks Node 26 compatibility), TypeScript, Express | Fast event-loop I/O, active security support, stateless modular API |
-| Validation | Zod | Compiled schemas shared across routes, env config, and services |
-| Database | MongoDB with Mongoose (`.lean()` + ESR indexes) | Atomic transactions on writes; zero-hydration `.lean()` reads |
-| Auth | JWT (`HS256` via `Authorization: Bearer` header or `HttpOnly` cookie + CSRF), native `bcrypt` (cost `10`) | Works seamlessly with REST clients, cross-origin Vercel previews, and same-site cookies; `bcrypt` runs in libuv worker threads |
-| Testing | Vitest + Supertest (backend), Vitest + React Testing Library (frontend), `mongodb-memory-server` (replica set) | Fast parallel TDD loop with real transactions |
-| Hosting & CI/CD | Vercel (SPA); AWS EC2 Graviton (`t4g`) running Node.js + `systemd` + Nginx; GitHub Actions + AWS OIDC + S3 + SSM | Direct host execution (zero Docker overhead), zero-downtime blue/green port swap, parallel cached CI |
+| Layer           | Choice                                                                                                                       | Performance & Architectural Reason                                                                                             |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Frontend        | React, TypeScript, Vite, Tailwind CSS, TanStack Query                                                                        | Route-level code splitting, query caching, hover prefetching                                                                   |
+| Backend         | Node.js 26 Active LTS (Node.js 24 Maintenance LTS fallback if a dependency lacks Node 26 compatibility), TypeScript, Express | Fast event-loop I/O, active security support, stateless modular API                                                            |
+| Validation      | Zod                                                                                                                          | Compiled schemas shared across routes, env config, and services                                                                |
+| Database        | MongoDB with Mongoose (`.lean()` + ESR indexes)                                                                              | Atomic transactions on writes; zero-hydration `.lean()` reads                                                                  |
+| Auth            | JWT (`HS256` via `Authorization: Bearer` header or `HttpOnly` cookie + CSRF), native `bcrypt` (cost `10`)                    | Works seamlessly with REST clients, cross-origin Vercel previews, and same-site cookies; `bcrypt` runs in libuv worker threads |
+| Testing         | Vitest + Supertest (backend), Vitest + React Testing Library (frontend), `mongodb-memory-server` (replica set)               | Fast parallel TDD loop with real transactions                                                                                  |
+| Hosting & CI/CD | Vercel (SPA); Render Web Service (`backend/` via `render.yaml`); MongoDB Atlas; GitHub Actions CI + deploy hooks             | Managed TLS, automatic zero-downtime rolling deploys on Render, CDN edge SPA on Vercel, parallel cached CI                     |
 
 ## 3. Repository layout
 
@@ -105,14 +104,14 @@ flowchart LR
 
 ### 4.3 Status codes
 
-| Situation | Status |
-|---|---|
-| Missing or invalid auth cookie/token | 401 |
-| Valid token, wrong role, CSRF failure, or not authorized for resource | 403 |
-| Validation failure, malformed `Idempotency-Key`, invalid cursor, bad ticket count | 400 |
-| Duplicate event code, sold out, not enough seats, idempotency key payload mismatch, stale `version` conflict, delete event with confirmed bookings | 409 |
-| Event already started or archived | 422 |
-| Resource not found | 404 |
+| Situation                                                                                                                                          | Status |
+| -------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| Missing or invalid auth cookie/token                                                                                                               | 401    |
+| Valid token, wrong role, CSRF failure, or not authorized for resource                                                                              | 403    |
+| Validation failure, malformed `Idempotency-Key`, invalid cursor, bad ticket count                                                                  | 400    |
+| Duplicate event code, sold out, not enough seats, idempotency key payload mismatch, stale `version` conflict, delete event with confirmed bookings | 409    |
+| Event already started or archived                                                                                                                  | 422    |
+| Resource not found                                                                                                                                 | 404    |
 
 ### 4.4 Auth & Authorization Model
 
@@ -138,31 +137,32 @@ flowchart LR
 
 ### 5.2 User
 
-| Field | Notes |
-|---|---|
-| `_id` | Mongo ObjectId, used as `sub` in the JWT |
-| `email` | Lowercased and trimmed; unique index |
-| `passwordHash` | bcrypt; `select: false` |
-| `role` | `user` or `admin` |
-| `createdAt` | UTC |
+| Field          | Notes                                    |
+| -------------- | ---------------------------------------- |
+| `_id`          | Mongo ObjectId, used as `sub` in the JWT |
+| `email`        | Lowercased and trimmed; unique index     |
+| `passwordHash` | bcrypt; `select: false`                  |
+| `role`         | `user` or `admin`                        |
+| `createdAt`    | UTC                                      |
 
 ### 5.3 Event
 
-| Field | Notes |
-|---|---|
-| `_id` | Unique ID |
-| `code` | Event code; unique index; uppercased on save |
-| `name`, `venue` | Strings |
-| `category` | Enum: `concert`, `conference`, `sports`, `theatre` |
-| `startsAt` | UTC `Date` |
-| `price` | Ticket price in integer cents |
-| `totalSeats` | Capacity |
-| `availableSeats` | Seats open for booking |
-| `isArchived` | Boolean (default `false`); archived events are hidden from public listings |
-| `version` | Integer (starts at `1`), incremented on every admin update for optimistic concurrency |
-| `createdAt`, `updatedAt` | UTC |
+| Field                    | Notes                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------- |
+| `_id`                    | Unique ID                                                                             |
+| `code`                   | Event code; unique index; uppercased on save                                          |
+| `name`, `venue`          | Strings                                                                               |
+| `category`               | Enum: `concert`, `conference`, `sports`, `theatre`                                    |
+| `startsAt`               | UTC `Date`                                                                            |
+| `price`                  | Ticket price in integer cents                                                         |
+| `totalSeats`             | Capacity                                                                              |
+| `availableSeats`         | Seats open for booking                                                                |
+| `isArchived`             | Boolean (default `false`); archived events are hidden from public listings            |
+| `version`                | Integer (starts at `1`), incremented on every admin update for optimistic concurrency |
+| `createdAt`, `updatedAt` | UTC                                                                                   |
 
 **ESR-ordered indexes (Equality → Sort → Range):**
+
 - `{ code: 1 }` (`unique: true`) — O(1) duplicate code check.
 - `{ isArchived: 1, startsAt: 1, _id: 1 }` — primary index for upcoming public events + tie-broken cursor pagination (`startsAt, _id`).
 - `{ isArchived: 1, category: 1, startsAt: 1, _id: 1 }` — category filter + chronological cursor sort.
@@ -171,21 +171,22 @@ flowchart LR
 
 ### 5.4 Booking (Denormalized Event Snapshot with Transactional Sync)
 
-| Field | Notes |
-|---|---|
-| `_id` | Unique ID |
-| `userId`, `eventId` | References to `User` and `Event` |
-| `eventSnapshot` | Embedded `{ code, name, venue, startsAt }` copied at booking time |
-| `tickets` | Integer ≥ 1 |
-| `unitPrice` | Copied from `Event.price` at booking time (integer cents) |
-| `totalPrice` | `unitPrice × tickets` |
-| `status` | `confirmed` or `cancelled` |
-| `idempotencyKey` | Optional client-supplied UUID v4 |
-| `bookedAt`, `cancelledAt` | UTC |
+| Field                     | Notes                                                             |
+| ------------------------- | ----------------------------------------------------------------- |
+| `_id`                     | Unique ID                                                         |
+| `userId`, `eventId`       | References to `User` and `Event`                                  |
+| `eventSnapshot`           | Embedded `{ code, name, venue, startsAt }` copied at booking time |
+| `tickets`                 | Integer ≥ 1                                                       |
+| `unitPrice`               | Copied from `Event.price` at booking time (integer cents)         |
+| `totalPrice`              | `unitPrice × tickets`                                             |
+| `status`                  | `confirmed` or `cancelled`                                        |
+| `idempotencyKey`          | Optional client-supplied UUID v4                                  |
+| `bookedAt`, `cancelledAt` | UTC                                                               |
 
-**Snapshot consistency:** Embedding `{ code, name, venue, startsAt }` on `Booking` turns `GET /api/bookings/me` into a **single index scan** with zero `$lookup` joins. When an admin modifies `code`, `name`, `venue`, or `startsAt` via `PUT /api/events/:id`, `Event.findOneAndUpdate` and `Booking.updateMany({ eventId }, { $set: { eventSnapshot: ... } })` execute **inside the same MongoDB transaction** (wrapped with `TransientTransactionError` retries), guaranteeing strict consistency with zero silent drift. *(Future scale note: if a single event accumulates tens of thousands of bookings, move snapshot propagation to a transactional outbox / async worker so admin updates remain bounded.)*
+**Snapshot consistency:** Embedding `{ code, name, venue, startsAt }` on `Booking` turns `GET /api/bookings/me` into a **single index scan** with zero `$lookup` joins. When an admin modifies `code`, `name`, `venue`, or `startsAt` via `PUT /api/events/:id`, `Event.findOneAndUpdate` and `Booking.updateMany({ eventId }, { $set: { eventSnapshot: ... } })` execute **inside the same MongoDB transaction** (wrapped with `TransientTransactionError` retries), guaranteeing strict consistency with zero silent drift. _(Future scale note: if a single event accumulates tens of thousands of bookings, move snapshot propagation to a transactional outbox / async worker so admin updates remain bounded.)_
 
 **Indexes:**
+
 - `{ userId: 1, idempotencyKey: 1 }` (`unique: true`, `partialFilterExpression: { idempotencyKey: { $type: 'string' } }`) — single-index idempotency enforcement when `Idempotency-Key` is provided, without blocking bookings that omit the header.
 - `{ userId: 1, bookedAt: -1, _id: -1 }` — fast cursor-paginated "My Bookings" scan.
 - `{ eventId: 1, status: 1, bookedAt: -1, _id: -1 }` — fast admin per-event booking list, confirmed-booking check, and transactional snapshot updates.
@@ -207,7 +208,7 @@ Enforced in the service layer and covered by unit tests:
 
 ## 7. Booking flow (Optimized Transactional Hot Path)
 
-Booking is structured to minimize logical operations and lock contention inside a single MongoDB transaction—using **two logical data operations** (`Event.findOneAndUpdate` + `Booking.create`) on the happy path rather than a separate pre-read. *(Note: actual wire exchanges also include transaction protocol operations such as `startTransaction` and `commitTransaction`, so end-to-end latency should be measured via benchmarks rather than assuming two total network round-trips.)*
+Booking is structured to minimize logical operations and lock contention inside a single MongoDB transaction—using **two logical data operations** (`Event.findOneAndUpdate` + `Booking.create`) on the happy path rather than a separate pre-read. _(Note: actual wire exchanges also include transaction protocol operations such as `startTransaction` and `commitTransaction`, so end-to-end latency should be measured via benchmarks rather than assuming two total network round-trips.)_
 
 ```mermaid
 sequenceDiagram
@@ -245,6 +246,7 @@ sequenceDiagram
 ```
 
 Why this design is fast and safe:
+
 1. **No redundant pre-read:** `Event.findOneAndUpdate` validates constraints, decrements seats, and projects `{ price, code, name, venue, startsAt }` in one logical write operation.
 2. **Immediate write lock:** Updating `Event` first avoids snapshot read-then-upgrade `WriteConflict` aborts.
 3. **Automatic rollback on duplicate retry:** If `Booking.create` hits `11000`, aborting the transaction reverts the `availableSeats` decrement atomically.
@@ -267,28 +269,29 @@ In v1, a bounded **in-process LRU cache** (`shared/cache.ts`, `500` entries, `10
 
 All routes are under `/api`. Protected routes authenticate via `Authorization: Bearer <token>` or the `HttpOnly` JWT cookie (plus `X-CSRF-Token` on cookie-authenticated mutations).
 
-| Method and path | Access | Purpose |
-|---|---|---|
-| `POST /auth/register` | Public | Register a `user`, return `{ token, user }`, and set optional auth/CSRF cookies |
-| `POST /auth/login` | Public | Authenticate, return `{ token, user }`, and set optional auth/CSRF cookies |
-| `POST /auth/logout` | Authenticated (`user` \| `admin`) | Clear auth and CSRF cookies |
-| `GET /auth/me` | Authenticated (`user` \| `admin`) | Return current user (`id`, `email`, `role`) |
-| `GET /events` | Public | List upcoming active events (`cursor`, `limit`, plus optional filters) |
-| `GET /events/search` | Public | Search upcoming active events (`q`, `category`, `from`, `to`, `minPrice`, `maxPrice`, `cursor`, `limit`; mounted before `/events/:id`) |
-| `GET /events/:id` | Public | Single event details with live `availableSeats` and `version` (Primary read, uncached) |
-| `POST /events` | Admin (`role: admin`) | Create event |
-| `PUT /events/:id` | Admin (`role: admin`) | Update event (requires `version`; transactionally syncs `Booking.eventSnapshot` if display fields change) |
-| `DELETE /events/:id` | Admin (`role: admin`) | Hard-delete if 0 bookings; soft-archive if only cancelled bookings; `409` if confirmed bookings exist |
-| `POST /events/:id/add-seats` | Admin (`role: admin`) | Atomically add seats `{ "seats": n }` |
-| `GET /events/:id/bookings` | Admin (`role: admin`) | Cursor-paginated bookings for an event (optional `status` filter) |
-| `POST /events/:id/cancel-bookings` | Admin (`role: admin`) | Atomically cancel all confirmed bookings for an event before deletion |
-| `POST /events/:id/book` | Authenticated (`user` \| `admin`) | Book tickets `{ "tickets": n }`, optional `Idempotency-Key` UUID header |
-| `GET /bookings/me` | Authenticated (`user` \| `admin`) | Cursor-paginated user bookings (single-collection scan via `eventSnapshot`) |
-| `POST /bookings/:id/cancel` | Owner (`booking.userId === req.user.id`) | Cancel own confirmed booking before `startsAt` (`403` for any other user, including admins) |
-| `GET /health/live` | Public | Liveness probe: returns `200` if the Node.js process/event loop is alive (no DB dependency) |
-| `GET /health/ready` | Public | Readiness probe: returns `200` if not shutting down and MongoDB Primary responds to ping, else `503` |
+| Method and path                    | Access                                   | Purpose                                                                                                                                |
+| ---------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /auth/register`              | Public                                   | Register a `user`, return `{ token, user }`, and set optional auth/CSRF cookies                                                        |
+| `POST /auth/login`                 | Public                                   | Authenticate, return `{ token, user }`, and set optional auth/CSRF cookies                                                             |
+| `POST /auth/logout`                | Authenticated (`user` \| `admin`)        | Clear auth and CSRF cookies                                                                                                            |
+| `GET /auth/me`                     | Authenticated (`user` \| `admin`)        | Return current user (`id`, `email`, `role`)                                                                                            |
+| `GET /events`                      | Public                                   | List upcoming active events (`cursor`, `limit`, plus optional filters)                                                                 |
+| `GET /events/search`               | Public                                   | Search upcoming active events (`q`, `category`, `from`, `to`, `minPrice`, `maxPrice`, `cursor`, `limit`; mounted before `/events/:id`) |
+| `GET /events/:id`                  | Public                                   | Single event details with live `availableSeats` and `version` (Primary read, uncached)                                                 |
+| `POST /events`                     | Admin (`role: admin`)                    | Create event                                                                                                                           |
+| `PUT /events/:id`                  | Admin (`role: admin`)                    | Update event (requires `version`; transactionally syncs `Booking.eventSnapshot` if display fields change)                              |
+| `DELETE /events/:id`               | Admin (`role: admin`)                    | Hard-delete if 0 bookings; soft-archive if only cancelled bookings; `409` if confirmed bookings exist                                  |
+| `POST /events/:id/add-seats`       | Admin (`role: admin`)                    | Atomically add seats `{ "seats": n }`                                                                                                  |
+| `GET /events/:id/bookings`         | Admin (`role: admin`)                    | Cursor-paginated bookings for an event (optional `status` filter)                                                                      |
+| `POST /events/:id/cancel-bookings` | Admin (`role: admin`)                    | Atomically cancel all confirmed bookings for an event before deletion                                                                  |
+| `POST /events/:id/book`            | Authenticated (`user` \| `admin`)        | Book tickets `{ "tickets": n }`, optional `Idempotency-Key` UUID header                                                                |
+| `GET /bookings/me`                 | Authenticated (`user` \| `admin`)        | Cursor-paginated user bookings (single-collection scan via `eventSnapshot`)                                                            |
+| `POST /bookings/:id/cancel`        | Owner (`booking.userId === req.user.id`) | Cancel own confirmed booking before `startsAt` (`403` for any other user, including admins)                                            |
+| `GET /health/live`                 | Public                                   | Liveness probe: returns `200` if the Node.js process/event loop is alive (no DB dependency)                                            |
+| `GET /health/ready`                | Public                                   | Readiness probe: returns `200` if not shutting down and MongoDB Primary responds to ping, else `503`                                   |
 
 **Keyset / Cursor Pagination Contract (`O(1)` Index Seek):**
+
 - List endpoints accept `cursor` (opaque base64url-encoded `(sortKey, _id)`) and `limit` (default `20`, max `50`).
 - Queries fetch **`limit + 1` documents** via `.lean()`. If `limit + 1` rows return, `hasMore: true` and `nextCursor` encodes the `limit`-th item; the extra row is sliced off. This eliminates `skip()` degradation at depth and avoids `countDocuments()` overhead on every page.
 
@@ -312,51 +315,44 @@ Red → green → refactor in discrete commits (with `Co-authored-by:` trailers 
 3. **HTTP integration tests (Supertest):** Bearer JWT + optional cookie/CSRF auth, role guards, Zod injection rejection, `GET /events` & `GET /events/search`, cursor pagination, CORS headers (`Authorization`, `Idempotency-Key`, `X-CSRF-Token`, `credentials`), `/health/live` & `/health/ready`, and full booking/cancel flows.
 4. **Frontend tests (Vitest + React Testing Library):** Forms, disabled states, idempotency retry reuse, and booking-list cancel actions.
 
-## 12. Deployment and production (Direct EC2 Blue/Green + Fast CI/CD, No Docker)
+## 12. Deployment and production (Render Backend + Vercel Frontend + MongoDB Atlas)
 
 ### 12.1 Environments
 
-| Environment | Purpose | Database | Hosting |
-|---|---|---|---|
-| Local | Development and tests | Local `mongod --replSet rs0` or Atlas dev cluster | `localhost` (Vite + Node) |
-| Staging | Pre-release checks, smoke tests | Separate Atlas cluster, seeded test data | Vercel preview/staging + Staging EC2 instance |
-| Production | Live users | MongoDB Atlas M10+ replica set (3 nodes) | Vercel production (`app.example.com`) + Production EC2 instance (`api.example.com`) |
+| Environment | Purpose                         | Database                                          | Hosting                                                           |
+| ----------- | ------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------- |
+| Local       | Development and tests           | Local `mongod --replSet rs0` or Atlas dev cluster | `localhost` (Vite + Node)                                         |
+| Staging     | Pre-release checks, smoke tests | Separate Atlas cluster, seeded test data          | Vercel preview + Render staging Web Service                       |
+| Production  | Live users                      | MongoDB Atlas replica set                         | Vercel production (`frontend/`) + Render Web Service (`backend/`) |
 
-### 12.2 Hosting architecture (Direct EC2, Zero-Downtime Blue/Green, No Docker)
+### 12.2 Hosting architecture (Render + Vercel, No Docker)
 
-- **Frontend:** Static Vite build on Vercel (`app.example.com`, `VITE_API_BASE_URL=https://api.example.com`). Sharing the parent domain `example.com` enables first-party `HttpOnly; SameSite=Lax` cookies across SPA and API.
-- **Backend on EC2 (Graviton ARM64 `t4g.small` / `t4g.medium`):** Runs compiled `dist/server.js` directly on **Node.js 26 Active LTS** (or Node.js 24 Maintenance LTS if needed for native module compatibility) without Docker.
-  - Two local `systemd` template slots (`event-ticket-api@3001` and `event-ticket-api@3002`) sit behind **Nginx** on the same EC2 host.
-  - Deploys start the new release on the **idle** port, verify `/api/health/ready`, update Nginx's upstream target and run `systemctl reload nginx` (zero dropped requests), then stop the old slot cleanly via `SIGTERM`.
-  - **Nginx tuning:** HTTP/2 + TLS 1.3 (Certbot/Let's Encrypt, session resumption + OCSP stapling), `gzip` compression for JSON, and **`upstream` HTTP/1.1 `keepalive 32`** persistent sockets to Node.js.
-- **High Availability scope:** Local Blue/Green slots on a single EC2 instance provide **zero-downtime deployments**, **not** high availability against an EC2 host crash or Availability Zone outage. When uptime/SLA requirements justify the cost, expand to 2+ EC2 instances across multiple AZs behind an AWS Application Load Balancer (Section 13).
-- **Database:** MongoDB Atlas with EC2 static **Elastic IP** allowlisted (no NAT gateway needed).
+- **Frontend (Vercel):** Static Vite build (`frontend/`, output `dist/`, `VITE_API_BASE_URL=https://<service>.onrender.com/api`). `frontend/vercel.json` enforces SPA rewrites and strict CSP headers.
+- **Backend (Render Web Service):** Runs compiled `dist/server.js` via `npm ci && npm run build` and `npm run start` (`render.yaml`), with `compression()` enabled for gzip JSON responses, `trust proxy: 1` for Render's proxy, and `/api/health/ready` for zero-downtime rolling health checks.
+- **Database (MongoDB Atlas):** Replica set required for ACID booking, cancellation, and snapshot-sync transactions. Run `npm run sync-indexes --workspace=backend` after schema updates when `autoIndex: false` in production.
 
 ```mermaid
 flowchart LR
-    User[Users] -->|HTTP/2 + TLS| CDN[Vercel<br/>app.example.com]
-    User -->|HTTP/2 + TLS 1.3| Nginx[Nginx on EC2<br/>api.example.com]
-    Nginx -->|Active upstream 127.0.0.1:3001| Blue[Node.js slot 3001<br/>systemd]
-    Nginx -.->|Zero-downtime swap 127.0.0.1:3002| Green[Node.js slot 3002<br/>systemd]
-    Blue -->|Primary writes & reads| Atlas[(MongoDB Atlas<br/>replica set)]
-    SSM[AWS SSM Parameter Store] -.->|Fetched at deploy| Blue
-    Blue -->|journald JSON logs| CW[CloudWatch Agent -> CloudWatch]
+    User[Users] -->|HTTP/2 + TLS| CDN[Vercel<br/>React SPA]
+    User -->|HTTPS + gzip| Render[Render Web Service<br/>Node.js Express API]
+    Render -->|Primary writes & reads| Atlas[(MongoDB Atlas<br/>replica set)]
+    Render -->|Signed image uploads| Cloudinary[Cloudinary CDN]
 ```
 
 ### 12.3 Configuration and secrets
 
 Validated at startup with Zod; invalid/missing variables abort startup immediately.
 
-| Variable | Purpose |
-|---|---|
-| `NODE_ENV` | `production` on staging/production EC2 |
-| `PORT` | Injected per `systemd` slot (`3001` or `3002`), bound to `127.0.0.1` |
-| `MONGODB_URI` | Atlas SRV connection string with TLS and least-privilege DB user |
-| `JWT_SECRET` | ≥ 32 random bytes |
-| `JWT_EXPIRES_IN` | Token lifetime (e.g., `1h`) |
-| `CORS_ORIGIN` | Exact frontend origin (`https://app.example.com`) |
-| `COOKIE_DOMAIN` | Parent cookie domain (e.g., `.example.com`) when API/SPA are on sibling subdomains |
-| `LOG_LEVEL` | `info` in production |
+| Variable         | Purpose                                                                            |
+| ---------------- | ---------------------------------------------------------------------------------- |
+| `NODE_ENV`       | `production` on staging/production EC2                                             |
+| `PORT`           | Injected per `systemd` slot (`3001` or `3002`), bound to `127.0.0.1`               |
+| `MONGODB_URI`    | Atlas SRV connection string with TLS and least-privilege DB user                   |
+| `JWT_SECRET`     | ≥ 32 random bytes                                                                  |
+| `JWT_EXPIRES_IN` | Token lifetime (e.g., `1h`)                                                        |
+| `CORS_ORIGIN`    | Exact frontend origin (`https://app.example.com`)                                  |
+| `COOKIE_DOMAIN`  | Parent cookie domain (e.g., `.example.com`) when API/SPA are on sibling subdomains |
+| `LOG_LEVEL`      | `info` in production                                                               |
 
 Secrets live in **AWS SSM Parameter Store** (`SecureString`), pulled via the EC2 IAM instance profile into `/etc/event-ticket-api/env` (`chmod 600`) at deploy time.
 
@@ -395,6 +391,7 @@ flowchart LR
 ```
 
 **Zero-downtime deploy steps on EC2 (via SSM `send-command`):**
+
 1. Download `s3://<deploy-bucket>/releases/<git-sha>.tar.gz` into `/opt/event-ticket-api/releases/<git-sha>`.
 2. Run `npm ci --omit=dev` (using local npm cache on EC2 for fast installs).
 3. Refresh `/etc/event-ticket-api/env` (`chmod 600`) from SSM Parameter Store.
@@ -405,13 +402,13 @@ flowchart LR
 
 ### 12.7 EC2 server & process configuration
 
-| Component | Configuration |
-|---|---|
-| EC2 Instance | Amazon Linux 2023 (or Ubuntu 24.04 LTS), Graviton ARM64 (`t4g.small` / `t4g.medium`), Elastic IP attached |
-| Runtime | **Node.js 26 Active LTS** (or Node.js 24 Maintenance LTS fallback) installed directly on host |
-| Process supervisor | `systemd` template `/etc/systemd/system/event-ticket-api@.service` (blue/green ports `3001`/`3002`, `Restart=on-failure`, `TimeoutStopSec=15`) |
-| Reverse proxy & TLS | Nginx (`http2`, TLS 1.3, `gzip on`, `upstream` `keepalive 32`, `limit_req_zone`) |
-| Release layout | `/opt/event-ticket-api/releases/<sha>` + `/opt/event-ticket-api/current` symlink |
+| Component           | Configuration                                                                                                                                  |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| EC2 Instance        | Amazon Linux 2023 (or Ubuntu 24.04 LTS), Graviton ARM64 (`t4g.small` / `t4g.medium`), Elastic IP attached                                      |
+| Runtime             | **Node.js 26 Active LTS** (or Node.js 24 Maintenance LTS fallback) installed directly on host                                                  |
+| Process supervisor  | `systemd` template `/etc/systemd/system/event-ticket-api@.service` (blue/green ports `3001`/`3002`, `Restart=on-failure`, `TimeoutStopSec=15`) |
+| Reverse proxy & TLS | Nginx (`http2`, TLS 1.3, `gzip on`, `upstream` `keepalive 32`, `limit_req_zone`)                                                               |
+| Release layout      | `/opt/event-ticket-api/releases/<sha>` + `/opt/event-ticket-api/current` symlink                                                               |
 
 **Rollback:** Flip `/opt/event-ticket-api/current` to the previous `<git-sha>` release, start the idle slot, verify `/api/health/ready`, reload Nginx, and stop the faulty slot—completing in seconds with zero downtime.
 
@@ -442,25 +439,25 @@ The architecture balances speed, correctness, and operational simplicity: **Node
 
 To keep implementation deterministic and TDD-verified, build the application codebase in 20 small, single-module development phases (covering backend, database, frontend, and automated tests—excluding cloud deployment and ops). Each phase has a bounded scope and an explicit test gate before moving to the next phase.
 
-| Phase | Module / Area | Scope & Deliverables | Verification / Exit Gate |
-|---|---|---|---|
-| **1** | Workspace & Tooling Skeleton | Update `.gitignore` for Node/TypeScript/Vite; initialize `backend/` and `frontend/` (`package.json`, strict `tsconfig.json`, ESLint, Prettier, Vitest configs, `.env.example`). | `npm run lint` and `tsc --noEmit` pass on both workspaces. |
-| **2** | Config, Clock & Structured Logger | `backend/src/config/` (Zod env schema), `shared/clock.ts` (`now()`), `shared/logger.ts` (structured JSON with `requestId` + secret/cookie redaction). | Unit tests pass for Zod env failures, injectable clock, and log redaction. |
-| **3** | Error Taxonomy & Express App Shell | `shared/errors.ts` (`AppError` subclasses for `400/401/403/404/409/422`), `shared/middleware/errorHandler.ts`, `app.ts` (`Helmet`, strict `CORS` with `credentials: true`, `trust proxy`, `express.json({ limit: '100kb' })`). | Unit + Supertest tests verify `AppError` JSON mapping, hidden stack traces, and CORS headers. |
-| **4** | DB Pool, Retry Helper & Health Probes | `shared/db.ts` (`minPoolSize: 5`, `maxPoolSize: 30`, `autoIndex: false` in prod, `withTransactionRetry` up to 5 jittered retries on `TransientTransactionError`/`WriteConflict`), `server.ts` (`SIGTERM`/`SIGINT` drain), `GET /api/health/live` & `GET /api/health/ready`, local `mongod --replSet rs0` setup. | Unit tests verify retry backoff on `WriteConflict`; Supertest verifies `/health/live` (`200`) and `/health/ready` (`200` up / `503` draining or DB down). |
-| **5** | Security & Validation Middleware | `validate(schema)` (strips/rejects unknown keys blocking `$gt` operator injection), `auth` (`Authorization: Bearer` + `HttpOnly` `HS256` JWT cookie verification), `requireRole(...roles)`, `csrf` (cookie-mode `Origin` + `X-CSRF-Token`, bypassed for Bearer), `rateLimit`. | Middleware tests confirm `400` on operator injection, `401` on invalid/missing token, `403` on wrong role or cookie CSRF mismatch. |
-| **6** | Users Module (Model & Repository) | `modules/users/user.model.ts` (unique lowercase `email`, `passwordHash` `select: false`, `role: 'user' \| 'admin'`), `user.repository.ts` (interface + `.lean()` Mongoose implementation with explicit projections). | Replica-set repo tests verify unique email index (`11000`) and `passwordHash` exclusion on reads. |
-| **7** | Auth Module (`register`, `login`, `logout`, `me`) | `modules/auth/` service, Zod schemas & routes (`register`, `login` with native `bcrypt` cost `10` returning `{ token, user }` + optional cookies, `logout`, `me`), `scripts/create-admin.ts`. | Unit tests (generic login error, default `user` role) + Supertest tests (Bearer JWT + cookies, CSRF flow, `409` duplicate email). |
-| **8** | Events Schema & ESR Indexes | `modules/events/event.model.ts` (`code` uppercased unique, `price` integer cents, `totalSeats`, `availableSeats`, `isArchived`, `version`), ESR compound indexes (`{ isArchived, startsAt, _id }`, category, price), `scripts/sync-indexes.ts`. | Replica-set tests + `explain()` assertions verify ESR index plans and unique uppercase `code` enforcement. |
-| **9** | In-Process LRU Cache & Public Event Reads | `shared/cache.ts` (500-entry / `10s` LRU), cursor pagination helper (`limit + 1` → `{ items, nextCursor, hasMore }`), `modules/events/` read service & routes: `GET /api/events` & `GET /api/events/search` (`primaryPreferred` + cached, mounted before `:id`) + `GET /api/events/:id` (Primary, uncached). | Integration tests pass for filters, partial `$regex` search on `/events/search`, cursor pagination, cache hit/TTL expiry, and live Primary `GET /events/:id`. |
-| **10** | Admin Event Create, Update & Seat Math | `POST /api/events`, `PUT /api/events/:id` (atomic `version` optimistic concurrency returning `409`, future `startsAt`), `POST /api/events/:id/add-seats`, unified conditional seat-update repo method (`totalSeats >= soldSeats`), catalog cache invalidation. | Unit tests (seat math, stale `version`, past dates) + replica-set integration tests (concurrent admin updates returning `409`). |
-| **11** | Bookings Schema & 2-Op Booking Transaction | `modules/bookings/` schema (`eventSnapshot`, `unitPrice`, `totalPrice`, partial unique `{ userId, idempotencyKey }`, ESR indexes) & repo; `POST /api/events/:id/book` (optional UUID `Idempotency-Key`, `Event.findOneAndUpdate` first → `Booking.create`, `11000` abort + `200`/`409` resolution, `WriteConflict` retries, diagnostic error-path read, cache invalidation). | Unit + replica-set parallel burst tests confirm zero oversell, `WriteConflict` recovery, non-keyed bookings, and `200`/`409` idempotency handling. |
-| **12** | Booking Reads, Cancel & Snapshot/Delete Sync | `GET /api/bookings/me` (single-collection cursor scan via `eventSnapshot`), `GET /api/events/:id/bookings` & `POST /api/events/:id/cancel-bookings` (admin), `POST /api/bookings/:id/cancel` (strictly `booking.userId === req.user.id`, `403` otherwise, atomic seat restore + `409` double-cancel + cache invalidation), transactional `Booking.updateMany` snapshot sync in `PUT /events/:id`, and `DELETE /events/:id`. | Unit + integration tests verify strict owner-only `/bookings/:id/cancel` (`403` for non-owners/admins), `422` past-event rejection, `409` double-cancel, atomic `eventSnapshot` sync, and delete/archive transitions. |
-| **13** | Frontend Shell & Typed API Client | React + Vite + Tailwind + Router + TanStack Query setup; typed `fetch` client (`Authorization: Bearer` / optional `credentials: 'include'`, `Idempotency-Key`, `{ error: { code, message } }` parsing); `React.lazy` splitting; `index.html` `preconnect`; `vercel.json` CSP & SPA rules. | RTL/unit tests pass for API client error parsing, Bearer/CSRF header injection, and `Idempotency-Key` attachment. |
-| **14** | Frontend Auth Context, Guards & Auth Pages | `frontend/src/auth/` context hydrated via `GET /api/auth/me`, protected/admin route guards, `/login` and `/register` pages with client validation and error feedback. | RTL tests pass for auth bootstrap, route redirects, login, register, and logout flows. |
-| **15** | Frontend Public Catalog (`Home`) | `Home` page with `SearchFilters` (`q`, `category`, date range, price range), `EventCard` (local timezone display, hover/focus `GET /api/events/:id` prefetching), and cursor "Load More" (`staleTime: 15_000`, `placeholderData: keepPreviousData`). | RTL tests verify filter query updates, cursor pagination, local timezone formatting, and empty/error states. |
-| **16** | Frontend Event Detail & `BookModal` | `EventDetail` (`/events/:id`) and `BookModal`: disabled states (`availableSeats === 0`, `isArchived`, `startsAt <= now`, in-flight), quantity capped `[1, availableSeats]`, persistent per-attempt UUID `Idempotency-Key` reused on retry, immediate TanStack Query cache invalidation/update on commit. | RTL tests verify disabled Book states, quantity bounds, retry `Idempotency-Key` reuse, and confirmation/error UI. |
-| **17** | Frontend "My Bookings" & Cancel UX | `MyBookings` (`/bookings`) displaying cursor-paginated bookings from `eventSnapshot`, `confirmed`/`cancelled` badges, and cancel button (disabled if cancelled or `startsAt <= now`) with confirmation feedback and cache invalidation. | RTL tests verify empty/populated lists, disabled cancel conditions, cancel mutation updates, and error banners. |
-| **18** | Frontend Admin Event CRUD & Seats | `Admin` (`/admin`) create/edit event modal (local-to-UTC ISO conversion, `409` `version` conflict handling) and `add-seats` control with cache invalidation. | RTL tests cover event creation/editing validation, UTC conversion, seat addition, and `409` `version` conflict prompts. |
-| **19** | Frontend Admin Bookings & Delete/Archive | Per-event booking list drawer (`GET /api/events/:id/bookings`), admin bulk cancel action (`POST /api/events/:id/cancel-bookings`), and event delete/archive workflow (`409` guidance prompting admin to cancel confirmed bookings first). | RTL tests verify admin booking list filtering, admin bulk cancellation, `409` delete guard guidance, and soft-archive UI feedback. |
-| **20** | Full-Stack Verification, Docs & AI Deliverables | Run full backend unit + replica-set integration suite and frontend RTL suite (`vitest --coverage`), execute local E2E flow & concurrency burst checks, verify `tsc --noEmit`, ESLint, `npm audit`, clean `dist/` builds, and finalize `README.md` (setup, screenshots, test report, *"My AI Usage"*) + raw `prompts/` exports. | All backend/frontend tests pass with coverage report; zero TypeScript, lint, or `npm audit` errors; clean local `dist/` builds; all kata deliverables complete. |
+| Phase  | Module / Area                                     | Scope & Deliverables                                                                                                                                                                                                                                                                                                                                                                                                        | Verification / Exit Gate                                                                                                                                                                                              |
+| ------ | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1**  | Workspace & Tooling Skeleton                      | Update `.gitignore` for Node/TypeScript/Vite; initialize `backend/` and `frontend/` (`package.json`, strict `tsconfig.json`, ESLint, Prettier, Vitest configs, `.env.example`).                                                                                                                                                                                                                                             | `npm run lint` and `tsc --noEmit` pass on both workspaces.                                                                                                                                                            |
+| **2**  | Config, Clock & Structured Logger                 | `backend/src/config/` (Zod env schema), `shared/clock.ts` (`now()`), `shared/logger.ts` (structured JSON with `requestId` + secret/cookie redaction).                                                                                                                                                                                                                                                                       | Unit tests pass for Zod env failures, injectable clock, and log redaction.                                                                                                                                            |
+| **3**  | Error Taxonomy & Express App Shell                | `shared/errors.ts` (`AppError` subclasses for `400/401/403/404/409/422`), `shared/middleware/errorHandler.ts`, `app.ts` (`Helmet`, strict `CORS` with `credentials: true`, `trust proxy`, `express.json({ limit: '100kb' })`).                                                                                                                                                                                              | Unit + Supertest tests verify `AppError` JSON mapping, hidden stack traces, and CORS headers.                                                                                                                         |
+| **4**  | DB Pool, Retry Helper & Health Probes             | `shared/db.ts` (`minPoolSize: 5`, `maxPoolSize: 30`, `autoIndex: false` in prod, `withTransactionRetry` up to 5 jittered retries on `TransientTransactionError`/`WriteConflict`), `server.ts` (`SIGTERM`/`SIGINT` drain), `GET /api/health/live` & `GET /api/health/ready`, local `mongod --replSet rs0` setup.                                                                                                             | Unit tests verify retry backoff on `WriteConflict`; Supertest verifies `/health/live` (`200`) and `/health/ready` (`200` up / `503` draining or DB down).                                                             |
+| **5**  | Security & Validation Middleware                  | `validate(schema)` (strips/rejects unknown keys blocking `$gt` operator injection), `auth` (`Authorization: Bearer` + `HttpOnly` `HS256` JWT cookie verification), `requireRole(...roles)`, `csrf` (cookie-mode `Origin` + `X-CSRF-Token`, bypassed for Bearer), `rateLimit`.                                                                                                                                               | Middleware tests confirm `400` on operator injection, `401` on invalid/missing token, `403` on wrong role or cookie CSRF mismatch.                                                                                    |
+| **6**  | Users Module (Model & Repository)                 | `modules/users/user.model.ts` (unique lowercase `email`, `passwordHash` `select: false`, `role: 'user' \| 'admin'`), `user.repository.ts` (interface + `.lean()` Mongoose implementation with explicit projections).                                                                                                                                                                                                        | Replica-set repo tests verify unique email index (`11000`) and `passwordHash` exclusion on reads.                                                                                                                     |
+| **7**  | Auth Module (`register`, `login`, `logout`, `me`) | `modules/auth/` service, Zod schemas & routes (`register`, `login` with native `bcrypt` cost `10` returning `{ token, user }` + optional cookies, `logout`, `me`), `scripts/create-admin.ts`.                                                                                                                                                                                                                               | Unit tests (generic login error, default `user` role) + Supertest tests (Bearer JWT + cookies, CSRF flow, `409` duplicate email).                                                                                     |
+| **8**  | Events Schema & ESR Indexes                       | `modules/events/event.model.ts` (`code` uppercased unique, `price` integer cents, `totalSeats`, `availableSeats`, `isArchived`, `version`), ESR compound indexes (`{ isArchived, startsAt, _id }`, category, price), `scripts/sync-indexes.ts`.                                                                                                                                                                             | Replica-set tests + `explain()` assertions verify ESR index plans and unique uppercase `code` enforcement.                                                                                                            |
+| **9**  | In-Process LRU Cache & Public Event Reads         | `shared/cache.ts` (500-entry / `10s` LRU), cursor pagination helper (`limit + 1` → `{ items, nextCursor, hasMore }`), `modules/events/` read service & routes: `GET /api/events` & `GET /api/events/search` (`primaryPreferred` + cached, mounted before `:id`) + `GET /api/events/:id` (Primary, uncached).                                                                                                                | Integration tests pass for filters, partial `$regex` search on `/events/search`, cursor pagination, cache hit/TTL expiry, and live Primary `GET /events/:id`.                                                         |
+| **10** | Admin Event Create, Update & Seat Math            | `POST /api/events`, `PUT /api/events/:id` (atomic `version` optimistic concurrency returning `409`, future `startsAt`), `POST /api/events/:id/add-seats`, unified conditional seat-update repo method (`totalSeats >= soldSeats`), catalog cache invalidation.                                                                                                                                                              | Unit tests (seat math, stale `version`, past dates) + replica-set integration tests (concurrent admin updates returning `409`).                                                                                       |
+| **11** | Bookings Schema & 2-Op Booking Transaction        | `modules/bookings/` schema (`eventSnapshot`, `unitPrice`, `totalPrice`, partial unique `{ userId, idempotencyKey }`, ESR indexes) & repo; `POST /api/events/:id/book` (optional UUID `Idempotency-Key`, `Event.findOneAndUpdate` first → `Booking.create`, `11000` abort + `200`/`409` resolution, `WriteConflict` retries, diagnostic error-path read, cache invalidation).                                                | Unit + replica-set parallel burst tests confirm zero oversell, `WriteConflict` recovery, non-keyed bookings, and `200`/`409` idempotency handling.                                                                    |
+| **12** | Booking Reads, Cancel & Snapshot/Delete Sync      | `GET /api/bookings/me` (single-collection cursor scan via `eventSnapshot`), `GET /api/events/:id/bookings` & `POST /api/events/:id/cancel-bookings` (admin), `POST /api/bookings/:id/cancel` (strictly `booking.userId === req.user.id`, `403` otherwise, atomic seat restore + `409` double-cancel + cache invalidation), transactional `Booking.updateMany` snapshot sync in `PUT /events/:id`, and `DELETE /events/:id`. | Unit + integration tests verify strict owner-only `/bookings/:id/cancel` (`403` for non-owners/admins), `422` past-event rejection, `409` double-cancel, atomic `eventSnapshot` sync, and delete/archive transitions. |
+| **13** | Frontend Shell & Typed API Client                 | React + Vite + Tailwind + Router + TanStack Query setup; typed `fetch` client (`Authorization: Bearer` / optional `credentials: 'include'`, `Idempotency-Key`, `{ error: { code, message } }` parsing); `React.lazy` splitting; `index.html` `preconnect`; `vercel.json` CSP & SPA rules.                                                                                                                                   | RTL/unit tests pass for API client error parsing, Bearer/CSRF header injection, and `Idempotency-Key` attachment.                                                                                                     |
+| **14** | Frontend Auth Context, Guards & Auth Pages        | `frontend/src/auth/` context hydrated via `GET /api/auth/me`, protected/admin route guards, `/login` and `/register` pages with client validation and error feedback.                                                                                                                                                                                                                                                       | RTL tests pass for auth bootstrap, route redirects, login, register, and logout flows.                                                                                                                                |
+| **15** | Frontend Public Catalog (`Home`)                  | `Home` page with `SearchFilters` (`q`, `category`, date range, price range), `EventCard` (local timezone display, hover/focus `GET /api/events/:id` prefetching), and cursor "Load More" (`staleTime: 15_000`, `placeholderData: keepPreviousData`).                                                                                                                                                                        | RTL tests verify filter query updates, cursor pagination, local timezone formatting, and empty/error states.                                                                                                          |
+| **16** | Frontend Event Detail & `BookModal`               | `EventDetail` (`/events/:id`) and `BookModal`: disabled states (`availableSeats === 0`, `isArchived`, `startsAt <= now`, in-flight), quantity capped `[1, availableSeats]`, persistent per-attempt UUID `Idempotency-Key` reused on retry, immediate TanStack Query cache invalidation/update on commit.                                                                                                                    | RTL tests verify disabled Book states, quantity bounds, retry `Idempotency-Key` reuse, and confirmation/error UI.                                                                                                     |
+| **17** | Frontend "My Bookings" & Cancel UX                | `MyBookings` (`/bookings`) displaying cursor-paginated bookings from `eventSnapshot`, `confirmed`/`cancelled` badges, and cancel button (disabled if cancelled or `startsAt <= now`) with confirmation feedback and cache invalidation.                                                                                                                                                                                     | RTL tests verify empty/populated lists, disabled cancel conditions, cancel mutation updates, and error banners.                                                                                                       |
+| **18** | Frontend Admin Event CRUD & Seats                 | `Admin` (`/admin`) create/edit event modal (local-to-UTC ISO conversion, `409` `version` conflict handling) and `add-seats` control with cache invalidation.                                                                                                                                                                                                                                                                | RTL tests cover event creation/editing validation, UTC conversion, seat addition, and `409` `version` conflict prompts.                                                                                               |
+| **19** | Frontend Admin Bookings & Delete/Archive          | Per-event booking list drawer (`GET /api/events/:id/bookings`), admin bulk cancel action (`POST /api/events/:id/cancel-bookings`), and event delete/archive workflow (`409` guidance prompting admin to cancel confirmed bookings first).                                                                                                                                                                                   | RTL tests verify admin booking list filtering, admin bulk cancellation, `409` delete guard guidance, and soft-archive UI feedback.                                                                                    |
+| **20** | Full-Stack Verification, Docs & AI Deliverables   | Run full backend unit + replica-set integration suite and frontend RTL suite (`vitest --coverage`), execute local E2E flow & concurrency burst checks, verify `tsc --noEmit`, ESLint, `npm audit`, clean `dist/` builds, and finalize `README.md` (setup, screenshots, test report, _"My AI Usage"_) + raw `prompts/` exports.                                                                                              | All backend/frontend tests pass with coverage report; zero TypeScript, lint, or `npm audit` errors; clean local `dist/` builds; all kata deliverables complete.                                                       |
