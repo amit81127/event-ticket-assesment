@@ -1,9 +1,9 @@
 import { createLruCache, type LruCache } from '../../shared/cache.js';
 import { systemClock, type Clock } from '../../shared/clock.js';
-import { NotFoundError } from '../../shared/errors.js';
+import { ConflictError, NotFoundError, UnprocessableEntityError } from '../../shared/errors.js';
 import { decodeDateIdCursor, type PaginatedResult } from '../../shared/pagination.js';
 import type { EventRepository, PublicEvent } from './event.repository.js';
-import type { EventListQuery } from './event.schemas.js';
+import type { CreateEventInput, EventListQuery, UpdateEventInput } from './event.schemas.js';
 
 export interface EventServiceOptions {
   eventRepository: EventRepository;
@@ -67,6 +67,68 @@ export class EventService {
       throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
     }
     return event;
+  }
+
+  async createEvent(input: CreateEventInput): Promise<PublicEvent> {
+    if (input.startsAt.getTime() <= this.clock.now().getTime()) {
+      throw new UnprocessableEntityError('Event start time must be in the future', 'EVENT_IN_PAST');
+    }
+
+    const created = await this.eventRepository.create({
+      code: input.code.trim().toUpperCase(),
+      name: input.name,
+      venue: input.venue,
+      category: input.category,
+      startsAt: input.startsAt,
+      price: input.price,
+      totalSeats: input.totalSeats,
+    });
+
+    this.invalidateCatalogCache();
+    return created;
+  }
+
+  async updateEvent(id: string, input: UpdateEventInput): Promise<PublicEvent> {
+    if (input.startsAt !== undefined && input.startsAt.getTime() <= this.clock.now().getTime()) {
+      throw new UnprocessableEntityError('Event start time must be in the future', 'EVENT_IN_PAST');
+    }
+
+    const result = await this.eventRepository.updateWithVersion(id, {
+      version: input.version,
+      ...(input.code !== undefined ? { code: input.code.trim().toUpperCase() } : {}),
+      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.venue !== undefined ? { venue: input.venue } : {}),
+      ...(input.category !== undefined ? { category: input.category } : {}),
+      ...(input.startsAt !== undefined ? { startsAt: input.startsAt } : {}),
+      ...(input.price !== undefined ? { price: input.price } : {}),
+      ...(input.totalSeats !== undefined ? { totalSeats: input.totalSeats } : {}),
+    });
+
+    if (result.status === 'not_found') {
+      throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
+    }
+    if (result.status === 'version_conflict') {
+      throw new ConflictError('Event was modified by another request', 'VERSION_CONFLICT');
+    }
+    if (result.status === 'seats_below_sold') {
+      throw new ConflictError(
+        `totalSeats cannot be less than ${String(result.soldSeats)} seats already sold`,
+        'SEATS_BELOW_SOLD',
+      );
+    }
+
+    this.invalidateCatalogCache();
+    return result.event;
+  }
+
+  async addSeats(id: string, seats: number): Promise<PublicEvent> {
+    const updated = await this.eventRepository.addSeats(id, seats);
+    if (!updated) {
+      throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
+    }
+
+    this.invalidateCatalogCache();
+    return updated;
   }
 
   invalidateCatalogCache(): void {

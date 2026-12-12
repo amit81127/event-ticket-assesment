@@ -42,7 +42,11 @@ async function startServer(): Promise<void> {
 
   const eventRepository = new MongooseEventRepository();
   const eventService = new EventService({ eventRepository });
-  const eventRouter = createEventRouter({ eventService });
+  const eventRouter = createEventRouter({
+    eventService,
+    jwtSecret: config.jwtSecret,
+    corsOrigins: config.corsOrigins,
+  });
 
   const app = createApp({
     corsOrigins: config.corsOrigins,

@@ -1,10 +1,25 @@
 import { Router } from 'express';
+import { createAuthMiddleware } from '../../shared/middleware/auth.js';
+import { createCsrfMiddleware } from '../../shared/middleware/csrf.js';
+import { requireRole } from '../../shared/middleware/requireRole.js';
 import { validate } from '../../shared/middleware/validate.js';
-import { eventIdParamSchema, eventListQuerySchema, type EventListQuery } from './event.schemas.js';
+import {
+  addSeatsSchema,
+  createEventSchema,
+  eventIdParamSchema,
+  eventListQuerySchema,
+  updateEventSchema,
+  type AddSeatsInput,
+  type CreateEventInput,
+  type EventListQuery,
+  type UpdateEventInput,
+} from './event.schemas.js';
 import type { EventService } from './event.service.js';
 
 export interface EventRouterOptions {
   eventService: EventService;
+  jwtSecret?: string;
+  corsOrigins?: string[];
 }
 
 export function createEventRouter(options: EventRouterOptions): Router {
@@ -28,6 +43,50 @@ export function createEventRouter(options: EventRouterOptions): Router {
     const event = await options.eventService.getEventById(id);
     res.status(200).json({ event });
   });
+
+  if (options.jwtSecret) {
+    const auth = createAuthMiddleware(options.jwtSecret);
+    const csrf = createCsrfMiddleware(options.corsOrigins ?? []);
+
+    router.post(
+      '/',
+      auth,
+      csrf,
+      requireRole('admin'),
+      validate({ body: createEventSchema }),
+      async (req, res) => {
+        const event = await options.eventService.createEvent(req.body as CreateEventInput);
+        res.status(201).json({ event });
+      },
+    );
+
+    router.put(
+      '/:id',
+      auth,
+      csrf,
+      requireRole('admin'),
+      validate({ params: eventIdParamSchema, body: updateEventSchema }),
+      async (req, res) => {
+        const { id } = req.params;
+        const event = await options.eventService.updateEvent(id, req.body as UpdateEventInput);
+        res.status(200).json({ event });
+      },
+    );
+
+    router.post(
+      '/:id/add-seats',
+      auth,
+      csrf,
+      requireRole('admin'),
+      validate({ params: eventIdParamSchema, body: addSeatsSchema }),
+      async (req, res) => {
+        const { id } = req.params;
+        const { seats } = req.body as AddSeatsInput;
+        const event = await options.eventService.addSeats(id, seats);
+        res.status(200).json({ event });
+      },
+    );
+  }
 
   return router;
 }

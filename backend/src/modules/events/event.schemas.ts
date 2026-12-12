@@ -29,4 +29,38 @@ export const eventIdParamSchema = z
   })
   .strict();
 
+export const createEventSchema = z
+  .object({
+    code: z.string().trim().min(1).max(32),
+    name: z.string().trim().min(1).max(200),
+    venue: z.string().trim().min(1).max(200),
+    category: z.enum(EVENT_CATEGORIES),
+    startsAt: z.coerce.date(),
+    price: z.number().int().min(0),
+    totalSeats: z.number().int().min(1),
+  })
+  .strict();
+
+export const updateEventSchema = z
+  .object({
+    version: z.number().int().min(1),
+    code: z.string().trim().min(1).max(32).optional(),
+    name: z.string().trim().min(1).max(200).optional(),
+    venue: z.string().trim().min(1).max(200).optional(),
+    category: z.enum(EVENT_CATEGORIES).optional(),
+    startsAt: z.coerce.date().optional(),
+    price: z.number().int().min(0).optional(),
+    totalSeats: z.number().int().min(1).optional(),
+  })
+  .strict();
+
+export const addSeatsSchema = z
+  .object({
+    seats: z.number().int().min(1),
+  })
+  .strict();
+
 export type EventListQuery = z.infer<typeof eventListQuerySchema>;
+export type CreateEventInput = z.infer<typeof createEventSchema>;
+export type UpdateEventInput = z.infer<typeof updateEventSchema>;
+export type AddSeatsInput = z.infer<typeof addSeatsSchema>;
