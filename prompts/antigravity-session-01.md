@@ -77,3 +77,40 @@ Report the files created/modified and actual verification results.
 - Avoid unnecessary dependencies and abstractions.
 
 6-implementing ci cd pipeline using github action
+
+7-Implement **Phase 5: In-Process LRU Cache** based on `ARCHITECTURE.md`.
+
+- Create `backend/src/shared/cache.ts`.
+- Implement a bounded in-process LRU cache with a maximum of 500 entries.
+- Add a configurable TTL with a default of 10 seconds.
+- Support `get`, `set`, `delete`, and `clear` operations.
+- Automatically remove expired entries.
+- Ensure recently accessed entries remain in the cache when older entries are evicted.
+- Write unit tests for cache operations, TTL expiration, and LRU eviction.
+
+**Important:**
+- Follow `ARCHITECTURE.md` strictly.
+- Implement Phase 5 only; do not start Phase 6.
+- Reuse existing Phase 1–4 implementations.
+- Do not integrate the cache with event APIs yet.
+- Avoid unnecessary dependencies and abstractions.
+- Run lint, TypeScript checks, and relevant Vitest tests. Fix any errors.
+- Report files created/modified and actual verification results.
+
+8- Implement **Phase 5: Security & Validation Middleware** from `ARCHITECTURE.md`.
+
+1. Create validation middleware using Zod to check request body, query, and params. Reject invalid or unwanted data like `$gt`.
+2. Create authentication middleware to verify JWT tokens from Bearer headers or cookies.
+3. Add role-check middleware to allow only authorized users (`user` or `admin`).
+4. Add CSRF protection for cookie-based requests. Skip it for Bearer token requests.
+5. Add rate limiting to prevent too many requests.
+6. Write tests for validation, authentication, roles, CSRF, and rate limiting.
+
+**Important:**
+- Follow `ARCHITECTURE.md` strictly.
+- Implement Phase 5 only. Do not start Phase 6.
+- Reuse existing Phase 1–4 code.
+- Do not create login/register APIs or user models.
+- Do not add Redis or unnecessary dependencies.
+- Run all tests, lint, and TypeScript checks.
+- Report changed files and test results.
