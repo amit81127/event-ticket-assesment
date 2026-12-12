@@ -49,6 +49,11 @@ export interface BookingRecord {
   cancelledAt?: string;
 }
 
+export interface AdminBookingAuditRecord extends BookingRecord {
+  userEmail?: string;
+  userRole?: UserRole;
+}
+
 export interface PaginatedResponse<T> {
   items: T[];
   nextCursor: string | null;

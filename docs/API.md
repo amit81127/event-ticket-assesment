@@ -159,6 +159,17 @@ List endpoints (`GET /events`, `GET /events/search`, `GET /bookings/me`, `GET /e
 - **Response (`201` / `200` on idempotent replay):** `BookingRecord`
 - **Errors:** `404` event not found, `409` insufficient seats / idempotency conflict, `422` archived or past event.
 
+### `GET /api/bookings/audit`
+
+- **Access:** Admin (`role: admin`)
+- **Query Params:** `cursor`, `limit`, `status` (`confirmed` | `cancelled`)
+- **Response (`200`):** `{ "items": [AdminBookingAuditRecord], "nextCursor": string | null, "hasMore": boolean }` — includes all booking fields (`id`, `userId`, `eventSnapshot`, `tickets`, `unitPrice`, `totalPrice`, `status`, `idempotencyKey`, `bookedAt`, `cancelledAt`) enriched with `userEmail` and `userRole`.
+
+### `GET /api/bookings/audit`
+- **Access:** Admin (`role: admin`)
+- **Query Params:** `cursor`, `limit`, `status` (`confirmed` | `cancelled`)
+- **Response (`200`):** `{ "items": [AdminBookingAuditRecord], "nextCursor": string | null, "hasMore": boolean }` — includes all booking fields (`id`, `userId`, `eventSnapshot`, `tickets`, `unitPrice`, `totalPrice`, `status`, `idempotencyKey`, `bookedAt`, `cancelledAt`) enriched with `userEmail` and `userRole`.
+
 ### `GET /api/bookings/me`
 
 - **Access:** Authenticated (`user` | `admin`)

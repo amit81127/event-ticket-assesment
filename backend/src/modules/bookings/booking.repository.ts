@@ -14,6 +14,8 @@ import {
   type PaginatedResult,
 } from '../../shared/pagination.js';
 import { EventModel } from '../events/event.model.js';
+import type { UserRole } from '../../shared/middleware/auth.js';
+import { UserModel } from '../users/user.model.js';
 import {
   BookingModel,
   type BookingDocument,
@@ -33,6 +35,11 @@ export interface BookingRecord {
   idempotencyKey?: string;
   bookedAt: Date;
   cancelledAt?: Date;
+}
+
+export interface AdminBookingAuditRecord extends BookingRecord {
+  userEmail?: string;
+  userRole?: UserRole;
 }
 
 export interface BookTicketsTxInput {
@@ -78,6 +85,7 @@ export interface BookingRepository {
     eventId: string,
     options: BookingListOptions,
   ): Promise<PaginatedResult<BookingRecord>>;
+  findAllAudit(options: BookingListOptions): Promise<PaginatedResult<AdminBookingAuditRecord>>;
   cancelByOwnerTransaction(input: CancelByOwnerInput): Promise<BookingRecord>;
   cancelAllForEventTransaction(input: CancelAllForEventInput): Promise<CancelAllForEventResult>;
 }
@@ -305,6 +313,54 @@ export class MongooseBookingRepository implements BookingRepository {
       throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
     }
     return this.queryPaginatedBookings({ eventId: new mongoose.Types.ObjectId(eventId) }, options);
+  }
+
+  async findAllAudit(
+    options: BookingListOptions,
+  ): Promise<PaginatedResult<AdminBookingAuditRecord>> {
+    const page = await this.queryPaginatedBookings({}, options);
+    if (page.items.length === 0) {
+      return {
+        items: [],
+        nextCursor: page.nextCursor,
+        hasMore: page.hasMore,
+      };
+    }
+
+    const uniqueUserObjectIds: mongoose.Types.ObjectId[] = [];
+    const seenIds = new Set<string>();
+    for (const item of page.items) {
+      if (!seenIds.has(item.userId) && mongoose.isValidObjectId(item.userId)) {
+        seenIds.add(item.userId);
+        uniqueUserObjectIds.push(new mongoose.Types.ObjectId(item.userId));
+      }
+    }
+
+    const users =
+      uniqueUserObjectIds.length > 0
+        ? await UserModel.find({ _id: { $in: uniqueUserObjectIds } })
+            .read('primary')
+            .select('_id email role')
+            .lean()
+            .exec()
+        : [];
+
+    const userMap = new Map<string, { email: string; role: UserRole }>();
+    for (const user of users) {
+      userMap.set(user._id.toString(), { email: user.email, role: user.role });
+    }
+
+    return {
+      items: page.items.map((item) => {
+        const userInfo = userMap.get(item.userId);
+        return {
+          ...item,
+          ...(userInfo ? { userEmail: userInfo.email, userRole: userInfo.role } : {}),
+        };
+      }),
+      nextCursor: page.nextCursor,
+      hasMore: page.hasMore,
+    };
   }
 
   async cancelByOwnerTransaction(input: CancelByOwnerInput): Promise<BookingRecord> {
