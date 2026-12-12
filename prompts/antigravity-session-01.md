@@ -402,4 +402,58 @@ Use this consistent palette:
 - Do not replace real API data with hardcoded demo data.
 - Implement the redesign in the existing frontend project.
 
+25-Fix the production configuration of the Event Ticket Booking System backend according to the existing project architecture.
+
+1. Ensure the application uses `process.env.NODE_ENV` and runs correctly in production.
+2. Add a `GET /health` endpoint that returns HTTP 200 with:
+   - `success: true`
+   - `message: "Event Ticket API is running"`
+   - Current environment.
+3. Ensure the health endpoint is registered before the global 404 handler.
+4. Ensure the server listens on `process.env.PORT` with an appropriate fallback for local development.
+5. Verify MongoDB connection is established before accepting requests.
+6. Ensure CORS supports the configured frontend origin using environment variables.
+7. Ensure cookie authentication supports cross-origin production requests with secure cookie settings.
+8. Do not hardcode production URLs, secrets, credentials, or environment variables.
+9. Do not modify unrelated modules or existing API functionality.
+10. Run TypeScript typecheck, lint, build, and relevant tests. Fix any issues introduced by these changes.
+
+Important:
+- Follow the existing architecture and coding conventions.
+- Do not introduce unnecessary dependencies.
+- Do not modify the database schema.
+- Keep local development working with the existing `.env` configuration.
+Analyze and fix the Vercel deployment configuration of the Event Ticket Booking System monorepo.
+
+Repository: `https://github.com/amit81127/event-ticket-assesment`
+
+Focus only on the frontend deployment and related monorepo configuration.
+
+1. Fix the Node.js version mismatch. Align the project with Node.js 22.x, as required by the backend workspace.
+2. Inspect `.npmrc` and remove or correct the unsupported `cache-dir` configuration.
+3. Verify npm workspace configuration and ensure frontend dependencies install correctly on Vercel.
+4. Verify the `esbuild` installation script is allowed and Vite can build successfully.
+5. Inspect the frontend `package.json` and confirm the production build command is correct.
+6. Verify TypeScript compilation using `tsc -b`.
+7. Verify Vite production compilation and output generation in `dist`.
+8. Check frontend environment variable configuration, especially the API base URL. Do not hardcode secrets or production URLs.
+9. Verify Vercel configuration, including the frontend root directory and SPA routing fallback if required.
+10. Run the frontend production build locally and fix any actual errors.
+
+Important restrictions:
+- Follow the existing `ARCHITECTURE.md`.
+- Do not modify backend business logic or database schemas.
+- Do not remove dependencies just to suppress warnings.
+- Do not use `npm audit fix --force`.
+- Do not introduce unnecessary dependencies.
+- Do not invent environment variables; inspect existing code first.
+- Make only necessary changes and report every modified file.
+
+At the end, provide:
+- Root cause of deployment issues.
+- Files modified.
+- Commands executed and their results.
+- Exact Vercel settings required for successful deployment.
+
+
 

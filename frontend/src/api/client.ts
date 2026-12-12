@@ -20,7 +20,11 @@ export function getAccessToken(): string | null {
 
 export function getApiBaseUrl(): string {
   const configured = import.meta.env.VITE_API_BASE_URL as string | undefined;
-  return configured && configured.trim().length > 0 ? configured.trim() : DEFAULT_API_BASE_URL;
+  if (configured && configured.trim().length > 0) {
+    const normalized = configured.trim().replace(/\/+$/, '');
+    return normalized.endsWith('/api') ? normalized : `${normalized}/api`;
+  }
+  return DEFAULT_API_BASE_URL;
 }
 
 export class ApiError extends Error {

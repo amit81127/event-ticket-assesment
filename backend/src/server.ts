@@ -66,6 +66,7 @@ async function startServer(): Promise<void> {
   });
 
   const app = createApp({
+    nodeEnv: config.nodeEnv,
     corsOrigins: config.corsOrigins,
     logger,
     isShuttingDown: () => shuttingDown,

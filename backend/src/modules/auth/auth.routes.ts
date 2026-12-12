@@ -35,7 +35,7 @@ function buildCookieOptions(
   return {
     httpOnly,
     secure: cookieSecure,
-    sameSite: 'lax',
+    sameSite: cookieSecure ? 'none' : 'lax',
     path: '/',
     ...(cookieDomain ? { domain: cookieDomain } : {}),
   };

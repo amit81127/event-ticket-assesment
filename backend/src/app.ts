@@ -15,6 +15,7 @@ import { createErrorHandler, notFoundHandler } from './shared/middleware/errorHa
 import { createRateLimit } from './shared/middleware/rateLimit.js';
 
 export interface CreateAppOptions {
+  nodeEnv?: string;
   corsOrigins?: string[];
   logger?: Logger;
   isShuttingDown?: () => boolean;
@@ -27,10 +28,15 @@ const ALLOWED_CORS_HEADERS = ['Content-Type', 'Authorization', 'X-CSRF-Token', '
 
 export function createApp(options: CreateAppOptions = {}): Express {
   const app = express();
+  const nodeEnv = options.nodeEnv ?? process.env['NODE_ENV'] ?? 'development';
   const logger = options.logger ?? createLogger();
   const isShuttingDown = options.isShuttingDown ?? (() => false);
   const checkDatabaseReady = options.checkDatabaseReady ?? pingDatabase;
-  const allowedOrigins = new Set(options.corsOrigins ?? ['http://localhost:5173']);
+  const allowedOrigins = new Set(
+    (options.corsOrigins ?? ['http://localhost:5173']).map((origin) =>
+      origin.trim().replace(/\/+$/, ''),
+    ),
+  );
 
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
@@ -40,14 +46,17 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin || allowedOrigins.has(origin)) {
+        if (!origin || allowedOrigins.has(origin.replace(/\/+$/, ''))) {
           callback(null, true);
           return;
         }
         callback(null, false);
       },
       credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowedHeaders: ALLOWED_CORS_HEADERS,
+      exposedHeaders: ['X-Request-Id'],
+      maxAge: 86400,
     }),
   );
 
@@ -88,6 +97,14 @@ export function createApp(options: CreateAppOptions = {}): Express {
       },
     }),
   );
+
+  app.get('/health', (_req: Request, res: Response) => {
+    res.status(200).json({
+      success: true,
+      message: 'Event Ticket API is running',
+      environment: nodeEnv,
+    });
+  });
 
   app.get('/api/health/live', (_req: Request, res: Response) => {
     res.status(200).json({ status: 'ok' });

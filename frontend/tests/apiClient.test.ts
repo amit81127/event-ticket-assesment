@@ -15,10 +15,12 @@ describe('API Client', () => {
   afterEach(() => {
     setAccessToken(null);
     document.cookie = 'csrf=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
   it('uses default base URL when VITE_API_BASE_URL is unset', () => {
+    vi.stubEnv('VITE_API_BASE_URL', '');
     expect(getApiBaseUrl()).toBe('http://localhost:3000/api');
     expect(apiClient.defaults.withCredentials).toBe(true);
   });
