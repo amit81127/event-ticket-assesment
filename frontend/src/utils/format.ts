@@ -15,3 +15,12 @@ export function formatEventDateTime(isoString: string): string {
     timeStyle: 'short',
   }).format(date);
 }
+
+export function toLocalDateTimeInputValue(isoString: string): string {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}

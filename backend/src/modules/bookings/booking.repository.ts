@@ -1,4 +1,4 @@
-import { isValidObjectId, Types, type FilterQuery } from 'mongoose';
+import mongoose, { type FilterQuery } from 'mongoose';
 import { withTransactionRetry } from '../../shared/db.js';
 import {
   ConflictError,
@@ -124,10 +124,10 @@ function toBookingRecord(doc: BookingDocument): BookingRecord {
 
 export class MongooseBookingRepository implements BookingRepository {
   async bookTicketsTransaction(input: BookTicketsTxInput): Promise<BookTicketsTxResult> {
-    if (!isValidObjectId(input.userId)) {
+    if (!mongoose.isValidObjectId(input.userId)) {
       throw new UnauthorizedError('Authentication required');
     }
-    if (!isValidObjectId(input.eventId)) {
+    if (!mongoose.isValidObjectId(input.eventId)) {
       throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
     }
 
@@ -155,8 +155,8 @@ export class MongooseBookingRepository implements BookingRepository {
           const [created] = await BookingModel.create(
             [
               {
-                userId: new Types.ObjectId(input.userId),
-                eventId: new Types.ObjectId(input.eventId),
+                userId: new mongoose.Types.ObjectId(input.userId),
+                eventId: new mongoose.Types.ObjectId(input.eventId),
                 eventSnapshot: {
                   code: decremented.code,
                   name: decremented.name,
@@ -237,7 +237,7 @@ export class MongooseBookingRepository implements BookingRepository {
   }
 
   async findById(id: string): Promise<BookingRecord | null> {
-    if (!isValidObjectId(id)) {
+    if (!mongoose.isValidObjectId(id)) {
       return null;
     }
     const doc = await BookingModel.findById(id)
@@ -257,7 +257,7 @@ export class MongooseBookingRepository implements BookingRepository {
       conditions.push({ status: options.status });
     }
     if (options.cursor) {
-      const cursorId = new Types.ObjectId(options.cursor.id);
+      const cursorId = new mongoose.Types.ObjectId(options.cursor.id);
       conditions.push({
         $or: [
           { bookedAt: { $lt: options.cursor.startsAt } },
@@ -287,28 +287,28 @@ export class MongooseBookingRepository implements BookingRepository {
     userId: string,
     options: BookingListOptions,
   ): Promise<PaginatedResult<BookingRecord>> {
-    if (!isValidObjectId(userId)) {
+    if (!mongoose.isValidObjectId(userId)) {
       return { items: [], nextCursor: null, hasMore: false };
     }
-    return this.queryPaginatedBookings({ userId: new Types.ObjectId(userId) }, options);
+    return this.queryPaginatedBookings({ userId: new mongoose.Types.ObjectId(userId) }, options);
   }
 
   async findByEvent(
     eventId: string,
     options: BookingListOptions,
   ): Promise<PaginatedResult<BookingRecord>> {
-    if (!isValidObjectId(eventId)) {
+    if (!mongoose.isValidObjectId(eventId)) {
       throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
     }
     const eventExists = await EventModel.exists({ _id: eventId }).exec();
     if (!eventExists) {
       throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
     }
-    return this.queryPaginatedBookings({ eventId: new Types.ObjectId(eventId) }, options);
+    return this.queryPaginatedBookings({ eventId: new mongoose.Types.ObjectId(eventId) }, options);
   }
 
   async cancelByOwnerTransaction(input: CancelByOwnerInput): Promise<BookingRecord> {
-    if (!isValidObjectId(input.bookingId)) {
+    if (!mongoose.isValidObjectId(input.bookingId)) {
       throw new NotFoundError('Booking not found', 'BOOKING_NOT_FOUND');
     }
 
@@ -377,7 +377,7 @@ export class MongooseBookingRepository implements BookingRepository {
   async cancelAllForEventTransaction(
     input: CancelAllForEventInput,
   ): Promise<CancelAllForEventResult> {
-    if (!isValidObjectId(input.eventId)) {
+    if (!mongoose.isValidObjectId(input.eventId)) {
       throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
     }
 

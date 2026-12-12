@@ -1,4 +1,6 @@
-import { model, models, Schema, type HydratedDocument, type Model, type Types } from 'mongoose';
+import mongoose, { type HydratedDocument, type Model, type Types } from 'mongoose';
+
+const { model, models, Schema } = mongoose;
 
 export const EVENT_CATEGORIES = ['concert', 'conference', 'sports', 'theatre'] as const;
 export type EventCategory = (typeof EVENT_CATEGORIES)[number];

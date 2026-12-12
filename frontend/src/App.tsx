@@ -12,6 +12,8 @@ const PlaceholderPage = lazy(() => import('./pages/PlaceholderPage'));
 const EventDetailPage = lazy(() => import('./pages/EventDetailPage'));
 const MyBookingsPage = lazy(() => import('./pages/MyBookingsPage'));
 const BookingDetailPage = lazy(() => import('./pages/BookingDetailPage'));
+const AdminPage = lazy(() => import('./pages/AdminPage'));
+const AdminBookingsPage = lazy(() => import('./pages/AdminBookingsPage'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
 
@@ -33,12 +35,8 @@ export function AppRoutes() {
           </Route>
 
           <Route element={<RequireRole allowedRoles={['admin']} />}>
-            <Route
-              path="admin"
-              element={
-                <PlaceholderPage title="Admin Dashboard" description="Admin tools coming soon." />
-              }
-            />
+            <Route path="admin" element={<AdminPage />} />
+            <Route path="admin/events/:id/bookings" element={<AdminBookingsPage />} />
           </Route>
 
           <Route

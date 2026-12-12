@@ -1,4 +1,6 @@
-import { model, models, Schema, type HydratedDocument, type Model, type Types } from 'mongoose';
+import mongoose, { type HydratedDocument, type Model, type Types } from 'mongoose';
+
+const { model, models, Schema } = mongoose;
 
 export const BOOKING_STATUSES = ['confirmed', 'cancelled'] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];

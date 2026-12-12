@@ -1,4 +1,4 @@
-import { isValidObjectId } from 'mongoose';
+import mongoose from 'mongoose';
 import type { UserRole } from '../../shared/middleware/auth.js';
 import { UserModel, type UserDocument } from './user.model.js';
 
@@ -53,7 +53,7 @@ export class MongooseUserRepository implements UserRepository {
   }
 
   async findById(id: string): Promise<UserRecord | null> {
-    if (!isValidObjectId(id)) {
+    if (!mongoose.isValidObjectId(id)) {
       return null;
     }
     const doc = await UserModel.findById(id).select(PUBLIC_USER_PROJECTION).lean().exec();

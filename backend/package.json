@@ -4,15 +4,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
+    "dev": "tsx watch --env-file=.env src/server.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "create-admin": "tsx scripts/create-admin.ts",
-    "sync-indexes": "tsx scripts/sync-indexes.ts"
+    "create-admin": "tsx --env-file=.env scripts/create-admin.ts",
+    "sync-indexes": "tsx --env-file=.env scripts/sync-indexes.ts"
   },
   "dependencies": {
     "bcrypt": "^5.1.1",

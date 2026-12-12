@@ -280,3 +280,54 @@ Run tests, lint, and typecheck. Report changed files and results.
 Follow the existing architecture and reuse previous components. Do not implement My Bookings or admin UI yet.
 
 Run tests, lint, and typecheck. Report changed files and results.
+
+20-Implement **Phase 17: Frontend My Bookings & Cancel UX** from `ARCHITECTURE.md` only.
+
+1. Create a My Bookings page for logged-in users.
+2. Fetch and display the user's bookings from the backend.
+3. Show booking details and booking status.
+4. Add a booking details view.
+5. Add a Cancel Booking button.
+6. Connect cancellation to the backend API.
+7. Show confirmation before cancelling.
+8. Update the UI after successful cancellation.
+9. Add loading, empty, and error states.
+10. Write tests for booking list, details, and cancellation.
+
+Follow the existing architecture and reuse previous components. Do not implement admin features or unrelated functionality.
+
+Run tests, lint, and typecheck. Report changed files and results.
+
+21-Implement **Phase 18: Frontend Admin Event CRUD & Seats** from `ARCHITECTURE.md` only.
+
+1. Create an Admin Events page.
+2. Fetch and display all events for admins.
+3. Add forms to create and update events.
+4. Connect forms to the admin event APIs.
+5. Add event seat management.
+6. Display total seats, booked seats, and available seats.
+7. Add form validation and confirmation before important actions.
+8. Handle loading, success, and error states.
+9. Write tests for event listing, creation, updating, and seat management.
+
+Follow the existing architecture and reuse previous components and APIs. Do not implement admin bookings or unrelated features.
+
+
+22- analize the bacand frontend for the above task, find issues and fix them give report what you change
+
+23-Implement **Phase 19: Frontend Admin Bookings & Delete/Archive** from `ARCHITECTURE.md` only.
+
+1. Create an Admin Bookings page.
+2. Fetch and display bookings using the admin API.
+3. Show booking details, user information, event details, and booking status.
+4. Add event delete/archive functionality as defined in the architecture.
+5. Show confirmation before deleting or archiving an event.
+6. Update the UI after successful actions.
+7. Add loading, empty, and error states.
+8. Write tests for admin bookings and event delete/archive functionality.
+
+Follow the existing architecture and reuse previous components and APIs. Do not add unrelated features.
+
+Run tests, lint, and typecheck. Report changed files and results.
+
+
