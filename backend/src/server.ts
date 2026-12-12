@@ -2,6 +2,9 @@ import { createApp } from './app.js';
 import { parseEnv } from './config/index.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { AuthService } from './modules/auth/auth.service.js';
+import { createBookingRouter } from './modules/bookings/booking.routes.js';
+import { MongooseBookingRepository } from './modules/bookings/booking.repository.js';
+import { BookingService } from './modules/bookings/booking.service.js';
 import { createEventRouter } from './modules/events/event.routes.js';
 import { MongooseEventRepository } from './modules/events/event.repository.js';
 import { EventService } from './modules/events/event.service.js';
@@ -48,6 +51,19 @@ async function startServer(): Promise<void> {
     corsOrigins: config.corsOrigins,
   });
 
+  const bookingRepository = new MongooseBookingRepository();
+  const bookingService = new BookingService({
+    bookingRepository,
+    onCatalogMutated: () => {
+      eventService.invalidateCatalogCache();
+    },
+  });
+  const bookingRouter = createBookingRouter({
+    bookingService,
+    jwtSecret: config.jwtSecret,
+    corsOrigins: config.corsOrigins,
+  });
+
   const app = createApp({
     corsOrigins: config.corsOrigins,
     logger,
@@ -56,6 +72,7 @@ async function startServer(): Promise<void> {
     registerRoutes: (router) => {
       router.use('/api/auth', authRouter);
       router.use('/api/events', eventRouter);
+      router.use('/api', bookingRouter);
     },
   });
 

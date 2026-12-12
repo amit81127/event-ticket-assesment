@@ -164,3 +164,44 @@ Run tests, lint, and typecheck. Report changed files and results.
 Follow the existing architecture and reuse previous phases. Do not implement event APIs, booking logic, or unrelated features.
 
 Run tests, lint, and typecheck. Report changed files and results.
+
+12-Implement **Phase 9: In-Process LRU Cache & Public Event Reads** from `ARCHITECTURE.md` only.
+
+1. Create a simple in-memory LRU cache with a maximum size and TTL.
+2. Add public event APIs to get all events and get event details by ID.
+3. Support pagination, filtering, and sorting as defined in the architecture.
+4. Use the LRU cache for public event reads.
+5. Return only public event data.
+6. Add tests for caching, cache expiry, pagination, filtering, and event retrieval.
+
+Follow the existing architecture and reuse previous phases. Do not implement admin event APIs or booking functionality.
+
+Run tests, lint, and typecheck. Report changed files and results.
+
+13-Implement **Phase 10: Admin Event Create, Update & Seat Math** from `ARCHITECTURE.md` only.
+
+1. Create admin APIs to add and update events.
+2. Allow only authenticated admins to access these APIs.
+3. Validate request data using the existing Zod middleware.
+4. Calculate available seats correctly.
+5. Prevent invalid seat counts and changes that conflict with existing bookings.
+6. Clear the event cache whenever an event is created or updated.
+7. Add tests for event creation, updating, authorization, and seat calculations.
+
+Follow the architecture and reuse existing modules. Do not implement booking functionality or unrelated features.
+
+Run tests, lint, and typecheck. Report changed files and results.
+
+14-Implement **Phase 11: Bookings Schema & 2-Op Booking Transaction** from `ARCHITECTURE.md` only.
+
+1. Create `modules/bookings/booking.model.ts` using Mongoose.
+2. Add all booking fields and validations defined in the architecture.
+3. Implement the booking API with a MongoDB transaction.
+4. In the transaction, create the booking and update the event's booked seat count.
+5. Prevent overbooking and ensure seats cannot be booked beyond availability.
+6. Handle transaction failures and roll back changes safely.
+7. Add tests for successful booking, insufficient seats, and transaction failure.
+
+Follow the existing architecture and reuse previous modules. Do not implement booking cancellation or unrelated features.
+
+Run tests, lint, and typecheck. Report changed files and results.
