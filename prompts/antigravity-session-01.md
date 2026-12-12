@@ -42,3 +42,21 @@ Report the files created, commands executed, and verification results.
 - Fix all errors before completion.
 
 Report the files created/modified and actual verification results.
+
+4-Implement **Phase 3: Error Taxonomy & Express App Shell** from `ARCHITECTURE.md` only.
+
+- Create a centralized application error taxonomy with appropriate error classes and HTTP status codes.
+- Implement centralized Express error-handling middleware.
+- Add 404 handling for unknown routes.
+- Set up the Express app shell with the required middleware.
+- Ensure errors return a consistent JSON response format.
+- Add unit and integration tests for error handling and unknown routes.
+
+**Important:**
+- Follow `ARCHITECTURE.md` strictly.
+- Implement Phase 3 only; do not start Phase 4.
+- Reuse existing Phase 1 and Phase 2 implementations.
+- Do not implement database connections, authentication, or business APIs.
+- Avoid unnecessary dependencies and abstractions.
+- Run lint, TypeScript checks, and all relevant Vitest tests. Fix any errors.
+- Report files created/modified and actual verification results.
