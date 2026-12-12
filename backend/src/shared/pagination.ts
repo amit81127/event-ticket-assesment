@@ -1,4 +1,4 @@
-import { Types } from 'mongoose';
+import mongoose from 'mongoose';
 import { BadRequestError } from './errors.js';
 
 export interface DateIdCursor {
@@ -25,7 +25,7 @@ export function decodeDateIdCursor(cursor: string): DateIdCursor {
       throw new Error('Invalid cursor shape');
     }
     const startsAt = new Date(parsed.s);
-    if (Number.isNaN(startsAt.getTime()) || !Types.ObjectId.isValid(parsed.id)) {
+    if (Number.isNaN(startsAt.getTime()) || !mongoose.Types.ObjectId.isValid(parsed.id)) {
       throw new Error('Invalid cursor values');
     }
     return { startsAt, id: parsed.id };

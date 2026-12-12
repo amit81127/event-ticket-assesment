@@ -1,4 +1,4 @@
-import { isValidObjectId, Types, type ClientSession, type FilterQuery } from 'mongoose';
+import mongoose, { type ClientSession, type FilterQuery } from 'mongoose';
 import { withTransactionRetry } from '../../shared/db.js';
 import { ConflictError } from '../../shared/errors.js';
 import {
@@ -160,7 +160,7 @@ export class MongooseEventRepository implements EventRepository {
     }
 
     if (filters.cursor) {
-      const cursorId = new Types.ObjectId(filters.cursor.id);
+      const cursorId = new mongoose.Types.ObjectId(filters.cursor.id);
       conditions.push({
         $or: [
           { startsAt: { $gt: filters.cursor.startsAt } },
@@ -187,7 +187,7 @@ export class MongooseEventRepository implements EventRepository {
   }
 
   async findPublicById(id: string): Promise<PublicEvent | null> {
-    if (!isValidObjectId(id)) {
+    if (!mongoose.isValidObjectId(id)) {
       return null;
     }
     const doc = await EventModel.findOne({ _id: id, isArchived: false })
@@ -265,7 +265,7 @@ export class MongooseEventRepository implements EventRepository {
     id: string,
     input: UpdateEventRecordInput,
   ): Promise<UpdateEventRepoResult> {
-    if (!isValidObjectId(id)) {
+    if (!mongoose.isValidObjectId(id)) {
       return { status: 'not_found' };
     }
 
@@ -352,14 +352,14 @@ export class MongooseEventRepository implements EventRepository {
   }
 
   async addSeats(id: string, seats: number): Promise<PublicEvent | null> {
-    if (!isValidObjectId(id)) {
+    if (!mongoose.isValidObjectId(id)) {
       return null;
     }
     return this.applyConditionalSeatAndFieldUpdate(id, { seatDelta: seats });
   }
 
   async deleteOrArchive(id: string): Promise<DeleteOrArchiveResult> {
-    if (!isValidObjectId(id)) {
+    if (!mongoose.isValidObjectId(id)) {
       return 'not_found';
     }
 

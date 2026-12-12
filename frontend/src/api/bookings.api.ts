@@ -41,3 +41,24 @@ export async function cancelBooking(bookingId: string): Promise<BookingRecord> {
   const data = await apiPost<{ booking: BookingRecord }>(`/bookings/${bookingId}/cancel`);
   return data.booking;
 }
+
+export function fetchEventBookings(
+  eventId: string,
+  params: MyBookingsParams = {},
+): Promise<PaginatedResponse<BookingRecord>> {
+  return apiGet<PaginatedResponse<BookingRecord>>(`/events/${eventId}/bookings`, {
+    params: {
+      ...(params.cursor ? { cursor: params.cursor } : {}),
+      ...(params.limit !== undefined ? { limit: params.limit } : {}),
+      ...(params.status ? { status: params.status } : {}),
+    },
+  });
+}
+
+export function cancelEventBookings(
+  eventId: string,
+): Promise<{ cancelledCount: number; restoredSeats: number }> {
+  return apiPost<{ cancelledCount: number; restoredSeats: number }>(
+    `/events/${eventId}/cancel-bookings`,
+  );
+}

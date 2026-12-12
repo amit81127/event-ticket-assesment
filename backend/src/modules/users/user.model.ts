@@ -1,5 +1,7 @@
-import { model, models, Schema, type HydratedDocument, type Model, type Types } from 'mongoose';
+import mongoose, { type HydratedDocument, type Model, type Types } from 'mongoose';
 import type { UserRole } from '../../shared/middleware/auth.js';
+
+const { model, models, Schema } = mongoose;
 
 export interface UserDocument {
   _id: Types.ObjectId;

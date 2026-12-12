@@ -1,16 +1,24 @@
 import { randomUUID } from 'node:crypto';
 import cors from 'cors';
-import express, { type Express, type NextFunction, type Request, type Response } from 'express';
+import express, {
+  type Express,
+  type NextFunction,
+  type Request,
+  type RequestHandler,
+  type Response,
+} from 'express';
 import helmet from 'helmet';
 import { pingDatabase } from './shared/db.js';
 import { createLogger, type Logger } from './shared/logger.js';
 import { createErrorHandler, notFoundHandler } from './shared/middleware/errorHandler.js';
+import { createRateLimit } from './shared/middleware/rateLimit.js';
 
 export interface CreateAppOptions {
   corsOrigins?: string[];
   logger?: Logger;
   isShuttingDown?: () => boolean;
   checkDatabaseReady?: () => Promise<boolean>;
+  readRateLimit?: RequestHandler;
   registerRoutes?: (app: Express) => void;
 }
 
@@ -46,6 +54,20 @@ export function createApp(options: CreateAppOptions = {}): Express {
     const requestId = incomingId && incomingId.trim().length > 0 ? incomingId.trim() : randomUUID();
     res.locals['requestId'] = requestId;
     res.setHeader('X-Request-Id', requestId);
+
+    const startNs = process.hrtime.bigint();
+    res.on('finish', () => {
+      const durationMs = Number(process.hrtime.bigint() - startNs) / 1_000_000;
+      const routePath = (req.originalUrl || req.url).split('?')[0] ?? req.path;
+      logger.info('Request completed', {
+        requestId,
+        method: req.method,
+        route: routePath,
+        status: res.statusCode,
+        durationMs: Math.round(durationMs * 100) / 100,
+      });
+    });
+
     next();
   });
 
@@ -89,6 +111,14 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
     res.status(200).json({ status: 'ready' });
   });
+
+  const readRateLimit =
+    options.readRateLimit ??
+    createRateLimit({
+      windowMs: 60 * 1000,
+      max: 120,
+    });
+  app.use('/api', readRateLimit);
 
   if (options.registerRoutes) {
     options.registerRoutes(app);

@@ -126,5 +126,19 @@ describe('Express app shell (integration)', () => {
     const parsedLogs = logs.map((line) => JSON.parse(line) as LogEntry);
     const errorLog = parsedLogs.find((entry) => entry.level === 'error');
     expect(errorLog?.requestId).toBe('req-crash-1');
+
+    const accessLog = parsedLogs.find(
+      (entry) =>
+        entry.level === 'info' &&
+        entry.message === 'Request completed' &&
+        entry.requestId === 'req-crash-1',
+    );
+    expect(accessLog).toMatchObject({
+      requestId: 'req-crash-1',
+      method: 'GET',
+      route: '/test/crash',
+      status: 500,
+    });
+    expect(accessLog?.['durationMs']).toBeTypeOf('number');
   });
 });
