@@ -1,7 +1,14 @@
-import { app } from './app.js';
+import { parseEnv } from './config/index.js';
+import { createLogger } from './shared/logger.js';
+import { createApp } from './app.js';
 
-const port = Number(process.env.PORT ?? 3000);
+const config = parseEnv();
+const logger = createLogger({ level: config.logLevel });
+const app = createApp({
+  corsOrigins: config.corsOrigins,
+  logger,
+});
 
-app.listen(port, () => {
-  console.log(`Server listening on port ${String(port)}`);
+app.listen(config.port, () => {
+  logger.info('Server listening', { port: config.port, nodeEnv: config.nodeEnv });
 });

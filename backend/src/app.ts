@@ -1,7 +1,72 @@
-import express, { type Express } from 'express';
+import { randomUUID } from 'node:crypto';
+import cors from 'cors';
+import express, { type Express, type NextFunction, type Request, type Response } from 'express';
+import helmet from 'helmet';
+import { createLogger, type Logger } from './shared/logger.js';
+import { createErrorHandler, notFoundHandler } from './shared/middleware/errorHandler.js';
 
-export function createApp(): Express {
+export interface CreateAppOptions {
+  corsOrigins?: string[];
+  logger?: Logger;
+  registerRoutes?: (app: Express) => void;
+}
+
+const ALLOWED_CORS_HEADERS = ['Content-Type', 'Authorization', 'X-CSRF-Token', 'Idempotency-Key'];
+
+export function createApp(options: CreateAppOptions = {}): Express {
   const app = express();
+  const logger = options.logger ?? createLogger();
+  const allowedOrigins = new Set(options.corsOrigins ?? ['http://localhost:5173']);
+
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+  app.use(helmet());
+
+  app.use(
+    cors({
+      origin: (origin, callback) => {
+        if (!origin || allowedOrigins.has(origin)) {
+          callback(null, true);
+          return;
+        }
+        callback(null, false);
+      },
+      credentials: true,
+      allowedHeaders: ALLOWED_CORS_HEADERS,
+    }),
+  );
+
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const incomingId = req.header('x-request-id');
+    const requestId = incomingId && incomingId.trim().length > 0 ? incomingId.trim() : randomUUID();
+    res.locals['requestId'] = requestId;
+    res.setHeader('X-Request-Id', requestId);
+    next();
+  });
+
+  app.use(
+    express.json({
+      limit: '100kb',
+      type: (req) => {
+        if (req.method === 'GET' || req.method === 'HEAD') {
+          return false;
+        }
+        if (req.method === 'DELETE' && !req.headers['content-type']) {
+          return false;
+        }
+        const contentType = req.headers['content-type'] ?? '';
+        return contentType.includes('application/json') || contentType.includes('+json');
+      },
+    }),
+  );
+
+  if (options.registerRoutes) {
+    options.registerRoutes(app);
+  }
+
+  app.use(notFoundHandler);
+  app.use(createErrorHandler(logger));
+
   return app;
 }
 
