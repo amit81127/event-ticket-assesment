@@ -9,6 +9,7 @@ import { LoadingSpinner } from './components/LoadingSpinner';
 import { HomePage } from './pages/HomePage';
 
 const PlaceholderPage = lazy(() => import('./pages/PlaceholderPage'));
+const EventDetailPage = lazy(() => import('./pages/EventDetailPage'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
 
@@ -20,12 +21,7 @@ export function AppRoutes() {
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
-          <Route
-            path="events/:id"
-            element={
-              <PlaceholderPage title="Event Details" description="Event detail view coming soon." />
-            }
-          />
+          <Route path="events/:id" element={<EventDetailPage />} />
           <Route path="login" element={<LoginPage />} />
           <Route path="register" element={<RegisterPage />} />
 
