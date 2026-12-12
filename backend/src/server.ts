@@ -1,14 +1,71 @@
-import { parseEnv } from './config/index.js';
-import { createLogger } from './shared/logger.js';
 import { createApp } from './app.js';
+import { parseEnv } from './config/index.js';
+import { connectToDatabase, disconnectFromDatabase, pingDatabase } from './shared/db.js';
+import { createLogger } from './shared/logger.js';
 
-const config = parseEnv();
-const logger = createLogger({ level: config.logLevel });
-const app = createApp({
-  corsOrigins: config.corsOrigins,
-  logger,
-});
+const SHUTDOWN_TIMEOUT_MS = 10_000;
 
-app.listen(config.port, () => {
-  logger.info('Server listening', { port: config.port, nodeEnv: config.nodeEnv });
-});
+async function startServer(): Promise<void> {
+  const config = parseEnv();
+  const logger = createLogger({ level: config.logLevel });
+
+  try {
+    await connectToDatabase(config.mongodbUri, {
+      autoIndex: config.nodeEnv !== 'production',
+    });
+    logger.info('Connected to MongoDB');
+  } catch (err) {
+    logger.error('Failed to connect to MongoDB', { err });
+    process.exit(1);
+  }
+
+  let shuttingDown = false;
+  const app = createApp({
+    corsOrigins: config.corsOrigins,
+    logger,
+    isShuttingDown: () => shuttingDown,
+    checkDatabaseReady: pingDatabase,
+  });
+
+  const server = app.listen(config.port, () => {
+    logger.info('Server listening', { port: config.port, nodeEnv: config.nodeEnv });
+  });
+
+  const shutdown = (signal: string): void => {
+    if (shuttingDown) {
+      return;
+    }
+    shuttingDown = true;
+    logger.info('Shutdown signal received, draining connections', { signal });
+
+    const forceTimer = setTimeout(() => {
+      logger.error('Graceful shutdown timed out, forcing exit');
+      process.exit(1);
+    }, SHUTDOWN_TIMEOUT_MS);
+    forceTimer.unref();
+
+    server.close((closeErr) => {
+      if (closeErr) {
+        logger.error('Error closing HTTP server', { err: closeErr });
+      }
+      void disconnectFromDatabase()
+        .catch((dbErr: unknown) => {
+          logger.error('Error disconnecting MongoDB', { err: dbErr });
+        })
+        .finally(() => {
+          clearTimeout(forceTimer);
+          logger.info('Shutdown complete');
+          process.exit(closeErr ? 1 : 0);
+        });
+    });
+  };
+
+  process.on('SIGTERM', () => {
+    shutdown('SIGTERM');
+  });
+  process.on('SIGINT', () => {
+    shutdown('SIGINT');
+  });
+}
+
+void startServer();

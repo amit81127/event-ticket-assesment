@@ -2,12 +2,15 @@ import { randomUUID } from 'node:crypto';
 import cors from 'cors';
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
+import { pingDatabase } from './shared/db.js';
 import { createLogger, type Logger } from './shared/logger.js';
 import { createErrorHandler, notFoundHandler } from './shared/middleware/errorHandler.js';
 
 export interface CreateAppOptions {
   corsOrigins?: string[];
   logger?: Logger;
+  isShuttingDown?: () => boolean;
+  checkDatabaseReady?: () => Promise<boolean>;
   registerRoutes?: (app: Express) => void;
 }
 
@@ -16,6 +19,8 @@ const ALLOWED_CORS_HEADERS = ['Content-Type', 'Authorization', 'X-CSRF-Token', '
 export function createApp(options: CreateAppOptions = {}): Express {
   const app = express();
   const logger = options.logger ?? createLogger();
+  const isShuttingDown = options.isShuttingDown ?? (() => false);
+  const checkDatabaseReady = options.checkDatabaseReady ?? pingDatabase;
   const allowedOrigins = new Set(options.corsOrigins ?? ['http://localhost:5173']);
 
   app.set('trust proxy', 1);
@@ -59,6 +64,31 @@ export function createApp(options: CreateAppOptions = {}): Express {
       },
     }),
   );
+
+  app.get('/api/health/live', (_req: Request, res: Response) => {
+    res.status(200).json({ status: 'ok' });
+  });
+
+  app.get('/api/health/ready', async (_req: Request, res: Response) => {
+    if (isShuttingDown()) {
+      res.status(503).json({ status: 'draining' });
+      return;
+    }
+
+    let dbReady = false;
+    try {
+      dbReady = await checkDatabaseReady();
+    } catch {
+      dbReady = false;
+    }
+
+    if (!dbReady) {
+      res.status(503).json({ status: 'unavailable' });
+      return;
+    }
+
+    res.status(200).json({ status: 'ready' });
+  });
 
   if (options.registerRoutes) {
     options.registerRoutes(app);

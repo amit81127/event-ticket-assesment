@@ -60,3 +60,20 @@ Report the files created/modified and actual verification results.
 - Avoid unnecessary dependencies and abstractions.
 - Run lint, TypeScript checks, and all relevant Vitest tests. Fix any errors.
 - Report files created/modified and actual verification results.
+
+5-Implement **Phase 4: DB Pool, Retry Helper & Health Probes** from `ARCHITECTURE.md` only.
+
+- Configure MongoDB connection using Mongoose with the required connection pool settings.
+- Implement a reusable database retry helper with bounded retries and backoff.
+- Add database health and application readiness probes.
+- Handle database connection failures gracefully.
+- Write tests for retry behavior and health probe responses.
+
+**Important:**
+- Follow `ARCHITECTURE.md` strictly.
+- Implement Phase 4 only; do not start Phase 5.
+- Reuse existing Phase 1–3 implementations.
+- Do not implement authentication, business APIs, or unrelated features.
+- Avoid unnecessary dependencies and abstractions.
+
+6-implementing ci cd pipeline using github action
