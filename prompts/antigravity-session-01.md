@@ -1,0 +1,44 @@
+1-Implement **Phase 1: Workspace & Tooling Skeleton** from `ARCHITECTURE.md` only.
+
+- Set up root `package.json` with npm workspaces for `backend/` and `frontend/`.
+- Create the specified backend and frontend directory structures.
+- Configure strict TypeScript, ESLint, Prettier, and Vitest.
+- Initialize the backend with minimal `app.ts` and `server.ts`.
+- Initialize React + TypeScript + Vite + Tailwind CSS.
+- Add a basic frontend smoke test.
+- Configure root `.gitignore`, workspace scripts, and `.env.example` files.
+- Add initial `vercel.json` SPA rewrite configuration.
+
+**Important:**
+- Follow `ARCHITECTURE.md` strictly.
+- Implement Phase 1 only; do not start Phase 2.
+- Do not implement business logic, authentication, database connections, or APIs.
+- Avoid unnecessary dependencies and abstractions.
+- Run `npm install`, lint, typecheck, build, and tests.
+- Fix all errors before completion.
+
+Report the files created, commands executed, and verification results.
+
+
+
+2-prompts in this add a md file show my conversation and chats in steps
+
+3-Implement **Phase 2: Config, Clock & Structured Logger** from `ARCHITECTURE.md` only.
+
+- Create `backend/src/config/` with Zod-based environment variable validation.
+- Implement `shared/clock.ts` with an injectable `now()` function for consistent time handling and testing.
+- Implement `shared/logger.ts` for structured JSON logging.
+- Include `requestId`, timestamp, log level, and message in logs.
+- Add automatic redaction for sensitive information such as passwords, JWTs, cookies, authorization headers, and secrets.
+- Write unit tests for environment validation, injectable clock, and logger redaction.
+
+**Important:**
+- Follow `ARCHITECTURE.md` strictly.
+- Implement Phase 2 only; do not start Phase 3.
+- Reuse Phase 1 tooling and existing project structure.
+- Do not implement authentication, database connections, API routes, or business logic.
+- Avoid unnecessary dependencies and abstractions.
+- Run lint, TypeScript checks, and all relevant Vitest tests.
+- Fix all errors before completion.
+
+Report the files created/modified and actual verification results.
