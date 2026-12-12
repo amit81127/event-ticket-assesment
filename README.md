@@ -164,8 +164,8 @@ See [docs/API.md](./docs/API.md) for full request/response contracts, cursor pag
    - **Framework Preset:** `Vite`
    - **Build Command:** `npm run build`
    - **Output Directory:** `dist`
-3. Add the environment variable in Vercel:
-   - `VITE_API_BASE_URL=https://<your-render-service>.onrender.com/api`
+3. Add the environment variable in Vercel (optional — defaults to `https://event-ticket-assesment.onrender.com/api` in production builds):
+   - `VITE_API_BASE_URL=https://event-ticket-assesment.onrender.com/api`
 4. `frontend/vercel.json` automatically configures SPA rewrites (`/(.*) -> /index.html`) and security headers (`Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`).
 
 ### 3. Production Scripts (`backend/scripts/`)

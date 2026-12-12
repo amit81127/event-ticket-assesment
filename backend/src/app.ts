@@ -30,7 +30,11 @@ export function createApp(options: CreateAppOptions = {}): Express {
   const logger = options.logger ?? createLogger();
   const isShuttingDown = options.isShuttingDown ?? (() => false);
   const checkDatabaseReady = options.checkDatabaseReady ?? pingDatabase;
-  const allowedOrigins = new Set(options.corsOrigins ?? ['http://localhost:5173']);
+  const allowedOrigins = new Set(
+    (options.corsOrigins ?? ['http://localhost:5173']).map((origin) =>
+      origin.trim().replace(/\/+$/, ''),
+    ),
+  );
 
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
@@ -40,14 +44,17 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin || allowedOrigins.has(origin)) {
+        if (!origin || allowedOrigins.has(origin.replace(/\/+$/, ''))) {
           callback(null, true);
           return;
         }
         callback(null, false);
       },
       credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowedHeaders: ALLOWED_CORS_HEADERS,
+      exposedHeaders: ['X-Request-Id'],
+      maxAge: 86400,
     }),
   );
 

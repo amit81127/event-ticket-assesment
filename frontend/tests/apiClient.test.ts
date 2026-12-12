@@ -19,7 +19,7 @@ describe('API Client', () => {
   });
 
   it('uses default base URL when VITE_API_BASE_URL is unset', () => {
-    expect(getApiBaseUrl()).toBe('http://localhost:3000/api');
+    expect(getApiBaseUrl(true)).toBe('http://localhost:3000/api');
     expect(apiClient.defaults.withCredentials).toBe(true);
   });
 

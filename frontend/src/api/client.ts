@@ -6,7 +6,8 @@ import axios, {
 import type { ApiErrorPayload } from './types';
 
 const MUTATING_METHODS = new Set(['post', 'put', 'patch', 'delete']);
-const DEFAULT_API_BASE_URL = 'http://localhost:3000/api';
+const DEFAULT_DEV_API_BASE_URL = 'http://localhost:3000/api';
+const DEFAULT_PROD_API_BASE_URL = 'https://event-ticket-assesment.onrender.com/api';
 
 let accessToken: string | null = null;
 
@@ -18,9 +19,12 @@ export function getAccessToken(): string | null {
   return accessToken;
 }
 
-export function getApiBaseUrl(): string {
+export function getApiBaseUrl(isProd = import.meta.env.PROD): string {
   const configured = import.meta.env.VITE_API_BASE_URL as string | undefined;
-  return configured && configured.trim().length > 0 ? configured.trim() : DEFAULT_API_BASE_URL;
+  if (configured && configured.trim().length > 0) {
+    return configured.trim().replace(/\/+$/, '');
+  }
+  return isProd ? DEFAULT_PROD_API_BASE_URL : DEFAULT_DEV_API_BASE_URL;
 }
 
 export class ApiError extends Error {

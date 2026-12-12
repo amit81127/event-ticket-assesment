@@ -82,7 +82,7 @@ export function parseEnv(rawEnv: Record<string, string | undefined> = process.en
 
   const parsed = result.data;
   const corsOrigins = parsed.CORS_ORIGIN.split(',')
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter((origin) => origin.length > 0);
 
   const cloudinary =
