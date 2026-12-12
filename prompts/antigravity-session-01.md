@@ -114,3 +114,24 @@ Report the files created/modified and actual verification results.
 - Do not add Redis or unnecessary dependencies.
 - Run all tests, lint, and TypeScript checks.
 - Report changed files and test results.
+
+9-Implement **Phase 6: Users Module (Model & Repository)** from `ARCHITECTURE.md` only.
+
+1. Create `modules/users/user.model.ts` using Mongoose.
+2. Add user fields: `_id`, `email`, `passwordHash`, `role`, and `createdAt`.
+3. Make email lowercase, trimmed, and unique.
+4. Set `passwordHash` as `select: false`.
+5. Allow only two roles: `user` and `admin`.
+6. Create `user.repository.ts` with a repository interface and Mongoose implementation.
+7. Use `.lean()` and explicit field projections for database reads.
+8. Add replica-set integration tests for duplicate emails (`11000`) and password hash exclusion.
+
+**Important:**
+- Follow `ARCHITECTURE.md` strictly.
+- Implement Phase 6 only. Do not start Phase 7.
+- Reuse existing Phase 1–5 implementations.
+- Do not implement login, registration, JWT, or authentication services.
+- Avoid unnecessary dependencies and abstractions.
+- Run lint, TypeScript checks, and relevant tests.
+- Fix all errors before completion.
+- Report created/modified files and actual test results.
