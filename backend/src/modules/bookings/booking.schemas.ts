@@ -7,7 +7,7 @@ export const bookEventSchema = z
   })
   .strict();
 
-export const idempotencyKeySchema = z.string().uuid('Idempotency-Key must be a valid UUID');
+export const idempotencyKeySchema = z.uuid('Idempotency-Key must be a valid UUID');
 
 export const bookingIdParamSchema = z
   .object({

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import compression from 'compression';
 import cors from 'cors';
 import express, {
   type Express,
@@ -34,6 +35,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.use(helmet());
+  app.use(compression());
 
   app.use(
     cors({

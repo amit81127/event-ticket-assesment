@@ -1,9 +1,20 @@
 import { createLruCache, type LruCache } from '../../shared/cache.js';
 import { systemClock, type Clock } from '../../shared/clock.js';
 import { ConflictError, NotFoundError, UnprocessableEntityError } from '../../shared/errors.js';
-import { decodeDateIdCursor, type PaginatedResult } from '../../shared/pagination.js';
+import {
+  decodeDateIdCursor,
+  decodePriceIdCursor,
+  type PaginatedResult,
+} from '../../shared/pagination.js';
 import type { EventRepository, PublicEvent } from './event.repository.js';
-import type { CreateEventInput, EventListQuery, UpdateEventInput } from './event.schemas.js';
+import type {
+  CreateEventInput,
+  EventListQuery,
+  EventSortOption,
+  UpdateEventInput,
+} from './event.schemas.js';
+
+type ListUpcomingQuery = Omit<EventListQuery, 'sort'> & { sort?: EventSortOption };
 
 export interface EventServiceOptions {
   eventRepository: EventRepository;
@@ -11,7 +22,7 @@ export interface EventServiceOptions {
   clock?: Clock;
 }
 
-function buildListCacheKey(query: EventListQuery): string {
+function buildListCacheKey(query: ListUpcomingQuery, sort: EventSortOption): string {
   return JSON.stringify({
     q: query.q ?? null,
     category: query.category ?? null,
@@ -19,6 +30,7 @@ function buildListCacheKey(query: EventListQuery): string {
     to: query.to ? query.to.toISOString() : null,
     minPrice: query.minPrice ?? null,
     maxPrice: query.maxPrice ?? null,
+    sort,
     cursor: query.cursor ?? null,
     limit: query.limit,
   });
@@ -36,9 +48,14 @@ export class EventService {
       options.cache ?? createLruCache<PaginatedResult<PublicEvent>>({ clock: this.clock });
   }
 
-  async listUpcomingEvents(query: EventListQuery): Promise<PaginatedResult<PublicEvent>> {
-    const decodedCursor = query.cursor ? decodeDateIdCursor(query.cursor) : undefined;
-    const cacheKey = buildListCacheKey(query);
+  async listUpcomingEvents(query: ListUpcomingQuery): Promise<PaginatedResult<PublicEvent>> {
+    const sort: EventSortOption = query.sort ?? 'startsAt';
+    const isPriceSort = sort === 'price_asc' || sort === 'price_desc';
+    const decodedCursor =
+      query.cursor && !isPriceSort ? decodeDateIdCursor(query.cursor) : undefined;
+    const decodedPriceCursor =
+      query.cursor && isPriceSort ? decodePriceIdCursor(query.cursor) : undefined;
+    const cacheKey = buildListCacheKey(query, sort);
 
     const cached = this.cache.get(cacheKey);
     if (cached) {
@@ -52,7 +69,9 @@ export class EventService {
       ...(query.to !== undefined ? { to: query.to } : {}),
       ...(query.minPrice !== undefined ? { minPrice: query.minPrice } : {}),
       ...(query.maxPrice !== undefined ? { maxPrice: query.maxPrice } : {}),
+      sort,
       ...(decodedCursor !== undefined ? { cursor: decodedCursor } : {}),
+      ...(decodedPriceCursor !== undefined ? { priceCursor: decodedPriceCursor } : {}),
       now: this.clock.now(),
       limit: query.limit,
     });

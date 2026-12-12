@@ -76,15 +76,15 @@ const eventSchema = new Schema<EventDocument>(
       type: Number,
       required: true,
       min: 0,
-      validate: [
-        isInteger,
-        {
-          validator: function (this: EventDocument, value: number): boolean {
-            return typeof this.totalSeats !== 'number' || value <= this.totalSeats;
-          },
-          message: 'availableSeats cannot exceed totalSeats',
+      validate: {
+        validator: function (this: EventDocument, value: number): boolean {
+          return (
+            Number.isInteger(value) &&
+            (typeof this.totalSeats !== 'number' || value <= this.totalSeats)
+          );
         },
-      ],
+        message: 'availableSeats must be an integer and cannot exceed totalSeats',
+      },
     },
     isArchived: {
       type: Boolean,
@@ -109,6 +109,7 @@ const eventSchema = new Schema<EventDocument>(
 eventSchema.index({ code: 1 }, { unique: true });
 eventSchema.index({ isArchived: 1, startsAt: 1, _id: 1 });
 eventSchema.index({ isArchived: 1, category: 1, startsAt: 1, _id: 1 });
+eventSchema.index({ isArchived: 1, price: 1, _id: 1 });
 eventSchema.index({ isArchived: 1, price: 1, startsAt: 1 });
 
 export const EventModel: Model<EventDocument> =

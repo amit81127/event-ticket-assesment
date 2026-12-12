@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { EVENT_CATEGORIES } from './event.model.js';
 
+export const EVENT_SORT_OPTIONS = ['startsAt', 'price_asc', 'price_desc'] as const;
+export type EventSortOption = (typeof EVENT_SORT_OPTIONS)[number];
+
 export const eventListQuerySchema = z
   .object({
     cursor: z.string().trim().min(1).optional(),
@@ -11,15 +14,16 @@ export const eventListQuerySchema = z
     to: z.coerce.date().optional(),
     minPrice: z.coerce.number().int().min(0).optional(),
     maxPrice: z.coerce.number().int().min(0).optional(),
+    sort: z.enum(EVENT_SORT_OPTIONS).default('startsAt'),
   })
   .strict()
   .refine(
     (data) =>
       data.minPrice === undefined || data.maxPrice === undefined || data.minPrice <= data.maxPrice,
-    { message: 'minPrice must be less than or equal to maxPrice', path: ['minPrice'] },
+    { error: 'minPrice must be less than or equal to maxPrice', path: ['minPrice'] },
   )
   .refine((data) => data.from === undefined || data.to === undefined || data.from <= data.to, {
-    message: 'from must be less than or equal to to',
+    error: 'from must be less than or equal to to',
     path: ['from'],
   });
 
@@ -38,7 +42,7 @@ export const createEventSchema = z
     startsAt: z.coerce.date(),
     price: z.number().int().min(0),
     totalSeats: z.number().int().min(1),
-    imageUrl: z.string().trim().url().max(2048).optional(),
+    imageUrl: z.url().trim().max(2048).optional(),
   })
   .strict();
 
@@ -52,7 +56,7 @@ export const updateEventSchema = z
     startsAt: z.coerce.date().optional(),
     price: z.number().int().min(0).optional(),
     totalSeats: z.number().int().min(1).optional(),
-    imageUrl: z.union([z.string().trim().url().max(2048), z.literal('')]).optional(),
+    imageUrl: z.union([z.url().trim().max(2048), z.literal('')]).optional(),
   })
   .strict();
 

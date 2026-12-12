@@ -1,11 +1,11 @@
 import type { NextFunction, Request, Response } from 'express';
-import { type ZodTypeAny } from 'zod';
+import { type ZodType } from 'zod';
 import { BadRequestError } from '../errors.js';
 
 export interface ValidateSchemas {
-  body?: ZodTypeAny;
-  query?: ZodTypeAny;
-  params?: ZodTypeAny;
+  body?: ZodType;
+  query?: ZodType;
+  params?: ZodType;
 }
 
 function findDisallowedKey(value: unknown, path = ''): string | null {
@@ -35,7 +35,7 @@ function findDisallowedKey(value: unknown, path = ''): string | null {
   return null;
 }
 
-function parseSection(schema: ZodTypeAny, data: unknown, section: string): unknown {
+function parseSection(schema: ZodType, data: unknown, section: string): unknown {
   const disallowed = findDisallowedKey(data);
   if (disallowed) {
     throw new BadRequestError(

@@ -1,14 +1,29 @@
-import mongoose, { type ClientSession, type FilterQuery } from 'mongoose';
+
+import mongoose, {
+  type ClientSession,
+  type FilterQuery,
+} from 'mongoose';
+
 import { withTransactionRetry } from '../../shared/db.js';
 import { ConflictError } from '../../shared/errors.js';
+
 import {
   buildPaginatedResult,
   encodeDateIdCursor,
+  encodePriceIdCursor,
   type DateIdCursor,
   type PaginatedResult,
+  type PriceIdCursor,
 } from '../../shared/pagination.js';
+
 import { BookingModel } from '../bookings/booking.model.js';
-import { EventModel, type EventCategory, type EventDocument } from './event.model.js';
+import {
+  EventModel,
+  type EventCategory,
+  type EventDocument,
+} from './event.model.js';
+
+import type { EventSortOption } from './event.schemas.js';
 
 export interface PublicEvent {
   id: string;
@@ -32,7 +47,9 @@ export interface EventListFilters {
   minPrice?: number;
   maxPrice?: number;
   now: Date;
+  sort?: EventSortOption;
   cursor?: DateIdCursor;
+  priceCursor?: PriceIdCursor;
   limit: number;
 }
 
@@ -65,14 +82,31 @@ export type UpdateEventRepoResult =
   | { status: 'version_conflict' }
   | { status: 'seats_below_sold'; soldSeats: number };
 
-export type DeleteOrArchiveResult = 'deleted' | 'archived' | 'not_found' | 'has_confirmed_bookings';
+export type DeleteOrArchiveResult =
+  | 'deleted'
+  | 'archived'
+  | 'not_found'
+  | 'has_confirmed_bookings';
 
 export interface EventRepository {
-  findUpcoming(filters: EventListFilters): Promise<PaginatedResult<PublicEvent>>;
+  findUpcoming(
+    filters: EventListFilters,
+  ): Promise<PaginatedResult<PublicEvent>>;
+
   findPublicById(id: string): Promise<PublicEvent | null>;
+
   create(input: CreateEventRecordInput): Promise<PublicEvent>;
-  updateWithVersion(id: string, input: UpdateEventRecordInput): Promise<UpdateEventRepoResult>;
-  addSeats(id: string, seats: number): Promise<PublicEvent | null>;
+
+  updateWithVersion(
+    id: string,
+    input: UpdateEventRecordInput,
+  ): Promise<UpdateEventRepoResult>;
+
+  addSeats(
+    id: string,
+    seats: number,
+  ): Promise<PublicEvent | null>;
+
   deleteOrArchive(id: string): Promise<DeleteOrArchiveResult>;
 }
 
@@ -115,95 +149,208 @@ function escapeRegex(value: string): string {
 }
 
 function isDuplicateKeyError(err: unknown): boolean {
-  return typeof err === 'object' && err !== null && (err as { code?: unknown }).code === 11000;
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    (err as { code?: unknown }).code === 11000
+  );
 }
 
 interface ConditionalUpdateParams {
   expectedVersion?: number;
   seatDelta?: number;
   fields?: Partial<
-    Pick<EventDocument, 'code' | 'name' | 'venue' | 'category' | 'startsAt' | 'price' | 'imageUrl'>
+    Pick<
+      EventDocument,
+      | 'code'
+      | 'name'
+      | 'venue'
+      | 'category'
+      | 'startsAt'
+      | 'price'
+      | 'imageUrl'
+    >
   >;
   session?: ClientSession;
 }
 
 export class MongooseEventRepository implements EventRepository {
-  async findUpcoming(filters: EventListFilters): Promise<PaginatedResult<PublicEvent>> {
-    const conditions: FilterQuery<EventDocument>[] = [{ isArchived: false }];
+  async findUpcoming(
+    filters: EventListFilters,
+  ): Promise<PaginatedResult<PublicEvent>> {
+    const conditions: FilterQuery<EventDocument>[] = [
+      { isArchived: false },
+    ];
 
     const effectiveFrom =
-      filters.from && filters.from.getTime() > filters.now.getTime() ? filters.from : filters.now;
+      filters.from &&
+        filters.from.getTime() > filters.now.getTime()
+        ? filters.from
+        : filters.now;
 
-    const startsAtRange: { $gt?: Date; $gte?: Date; $lte?: Date } =
-      filters.from && filters.from.getTime() > filters.now.getTime()
+    const startsAtRange: {
+      $gt?: Date;
+      $gte?: Date;
+      $lte?: Date;
+    } =
+      filters.from &&
+        filters.from.getTime() > filters.now.getTime()
         ? { $gte: effectiveFrom }
         : { $gt: effectiveFrom };
 
     if (filters.to) {
       startsAtRange.$lte = filters.to;
     }
+
     conditions.push({ startsAt: startsAtRange });
 
     if (filters.category) {
       conditions.push({ category: filters.category });
     }
 
-    if (filters.minPrice !== undefined || filters.maxPrice !== undefined) {
-      const priceRange: { $gte?: number; $lte?: number } = {};
+    if (
+      filters.minPrice !== undefined ||
+      filters.maxPrice !== undefined
+    ) {
+      const priceRange: {
+        $gte?: number;
+        $lte?: number;
+      } = {};
+
       if (filters.minPrice !== undefined) {
         priceRange.$gte = filters.minPrice;
       }
+
       if (filters.maxPrice !== undefined) {
         priceRange.$lte = filters.maxPrice;
       }
+
       conditions.push({ price: priceRange });
     }
 
     if (filters.q) {
       const regex = new RegExp(escapeRegex(filters.q), 'i');
-      conditions.push({ $or: [{ name: regex }, { venue: regex }] });
-    }
 
-    if (filters.cursor) {
-      const cursorId = new mongoose.Types.ObjectId(filters.cursor.id);
       conditions.push({
         $or: [
-          { startsAt: { $gt: filters.cursor.startsAt } },
-          { startsAt: filters.cursor.startsAt, _id: { $gt: cursorId } },
+          { name: regex },
+          { venue: regex },
+          { code: regex },
+        ],
+      });
+    }
+
+    const sortMode: EventSortOption =
+      filters.sort ?? 'startsAt';
+
+    if (sortMode === 'price_asc' && filters.priceCursor) {
+      const cursorId = new mongoose.Types.ObjectId(
+        filters.priceCursor.id,
+      );
+
+      conditions.push({
+        $or: [
+          { price: { $gt: filters.priceCursor.price } },
+          {
+            price: filters.priceCursor.price,
+            _id: { $gt: cursorId },
+          },
+        ],
+      });
+    } else if (
+      sortMode === 'price_desc' &&
+      filters.priceCursor
+    ) {
+      const cursorId = new mongoose.Types.ObjectId(
+        filters.priceCursor.id,
+      );
+
+      conditions.push({
+        $or: [
+          { price: { $lt: filters.priceCursor.price } },
+          {
+            price: filters.priceCursor.price,
+            _id: { $lt: cursorId },
+          },
+        ],
+      });
+    } else if (
+      sortMode === 'startsAt' &&
+      filters.cursor
+    ) {
+      const cursorId = new mongoose.Types.ObjectId(
+        filters.cursor.id,
+      );
+
+      conditions.push({
+        $or: [
+          {
+            startsAt: {
+              $gt: filters.cursor.startsAt,
+            },
+          },
+          {
+            startsAt: filters.cursor.startsAt,
+            _id: { $gt: cursorId },
+          },
         ],
       });
     }
 
     const filter: FilterQuery<EventDocument> =
-      conditions.length === 1 && conditions[0] ? conditions[0] : { $and: conditions };
+      conditions.length === 1 && conditions[0]
+        ? conditions[0]
+        : { $and: conditions };
+
+    const sortSpec: Record<string, 1 | -1> =
+      sortMode === 'price_asc'
+        ? { price: 1, _id: 1 }
+        : sortMode === 'price_desc'
+          ? { price: -1, _id: -1 }
+          : { startsAt: 1, _id: 1 };
 
     const docs = await EventModel.find(filter)
       .read('primaryPreferred')
       .select(PUBLIC_EVENT_PROJECTION)
-      .sort({ startsAt: 1, _id: 1 })
+      .sort(sortSpec)
       .limit(filters.limit + 1)
       .lean()
       .exec();
 
     const mapped = docs.map(toPublicEvent);
-    return buildPaginatedResult(mapped, filters.limit, (last) =>
-      encodeDateIdCursor(last.startsAt, last.id),
+
+    return buildPaginatedResult(
+      mapped,
+      filters.limit,
+      (last) =>
+        sortMode === 'startsAt'
+          ? encodeDateIdCursor(last.startsAt, last.id)
+          : encodePriceIdCursor(last.price, last.id),
     );
   }
 
-  async findPublicById(id: string): Promise<PublicEvent | null> {
+  async findPublicById(
+    id: string,
+  ): Promise<PublicEvent | null> {
     if (!mongoose.isValidObjectId(id)) {
       return null;
     }
-    const doc = await EventModel.findOne({ _id: id, isArchived: false })
+
+    const doc = await EventModel.findOne({
+      _id: id,
+      isArchived: false,
+    })
       .read('primary')
       .select(PUBLIC_EVENT_PROJECTION)
       .lean()
       .exec();
+
     return doc ? toPublicEvent(doc) : null;
   }
 
-  async create(input: CreateEventRecordInput): Promise<PublicEvent> {
+  async create(
+    input: CreateEventRecordInput,
+  ): Promise<PublicEvent> {
     try {
       const doc = await EventModel.create({
         code: input.code,
@@ -214,13 +361,20 @@ export class MongooseEventRepository implements EventRepository {
         price: input.price,
         totalSeats: input.totalSeats,
         availableSeats: input.totalSeats,
-        ...(input.imageUrl ? { imageUrl: input.imageUrl } : {}),
+        ...(input.imageUrl
+          ? { imageUrl: input.imageUrl }
+          : {}),
       });
+
       return toPublicEvent(doc);
     } catch (err) {
       if (isDuplicateKeyError(err)) {
-        throw new ConflictError('Event code already exists', 'DUPLICATE_EVENT_CODE');
+        throw new ConflictError(
+          'Event code already exists',
+          'DUPLICATE_EVENT_CODE',
+        );
       }
+
       throw err;
     }
   }
@@ -230,30 +384,50 @@ export class MongooseEventRepository implements EventRepository {
     params: ConditionalUpdateParams,
   ): Promise<PublicEvent | null> {
     const seatDelta = params.seatDelta ?? 0;
+
     const filter: FilterQuery<EventDocument> = {
       _id: id,
       isArchived: false,
-      ...(params.expectedVersion !== undefined ? { version: params.expectedVersion } : {}),
-      ...(seatDelta < 0 ? { availableSeats: { $gte: -seatDelta } } : {}),
+      ...(params.expectedVersion !== undefined
+        ? { version: params.expectedVersion }
+        : {}),
+      ...(seatDelta < 0
+        ? { availableSeats: { $gte: -seatDelta } }
+        : {}),
     };
 
-    const inc: Record<string, number> = { version: 1 };
+    const inc: Record<string, number> = {
+      version: 1,
+    };
+
     if (seatDelta !== 0) {
       inc['totalSeats'] = seatDelta;
       inc['availableSeats'] = seatDelta;
     }
 
-    const update: Record<string, unknown> = { $inc: inc };
-    if (params.fields && Object.keys(params.fields).length > 0) {
+    const update: Record<string, unknown> = {
+      $inc: inc,
+    };
+
+    if (
+      params.fields &&
+      Object.keys(params.fields).length > 0
+    ) {
       update['$set'] = params.fields;
     }
 
     try {
-      const updated = await EventModel.findOneAndUpdate(filter, update, {
-        new: true,
-        runValidators: true,
-        ...(params.session ? { session: params.session } : {}),
-      })
+      const updated = await EventModel.findOneAndUpdate(
+        filter,
+        update,
+        {
+          returnDocument: 'after',
+          runValidators: true,
+          ...(params.session
+            ? { session: params.session }
+            : {}),
+        },
+      )
         .select(PUBLIC_EVENT_PROJECTION)
         .lean()
         .exec();
@@ -261,8 +435,12 @@ export class MongooseEventRepository implements EventRepository {
       return updated ? toPublicEvent(updated) : null;
     } catch (err) {
       if (isDuplicateKeyError(err)) {
-        throw new ConflictError('Event code already exists', 'DUPLICATE_EVENT_CODE');
+        throw new ConflictError(
+          'Event code already exists',
+          'DUPLICATE_EVENT_CODE',
+        );
       }
+
       throw err;
     }
   }
@@ -283,8 +461,12 @@ export class MongooseEventRepository implements EventRepository {
 
     return withTransactionRetry(async (session) => {
       let seatDelta = 0;
+
       if (input.totalSeats !== undefined) {
-        const current = await EventModel.findOne({ _id: id, isArchived: false })
+        const current = await EventModel.findOne({
+          _id: id,
+          isArchived: false,
+        })
           .session(session)
           .select('totalSeats availableSeats version')
           .lean()
@@ -293,33 +475,58 @@ export class MongooseEventRepository implements EventRepository {
         if (!current) {
           return { status: 'not_found' };
         }
+
         if (current.version !== input.version) {
           return { status: 'version_conflict' };
         }
 
-        const soldSeats = current.totalSeats - current.availableSeats;
+        const soldSeats =
+          current.totalSeats - current.availableSeats;
+
         if (input.totalSeats < soldSeats) {
-          return { status: 'seats_below_sold', soldSeats };
+          return {
+            status: 'seats_below_sold',
+            soldSeats,
+          };
         }
+
         seatDelta = input.totalSeats - current.totalSeats;
       }
 
       const fields: ConditionalUpdateParams['fields'] = {
-        ...(input.code !== undefined ? { code: input.code } : {}),
-        ...(input.name !== undefined ? { name: input.name } : {}),
-        ...(input.venue !== undefined ? { venue: input.venue } : {}),
-        ...(input.category !== undefined ? { category: input.category } : {}),
-        ...(input.startsAt !== undefined ? { startsAt: input.startsAt } : {}),
-        ...(input.price !== undefined ? { price: input.price } : {}),
-        ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
+        ...(input.code !== undefined
+          ? { code: input.code }
+          : {}),
+        ...(input.name !== undefined
+          ? { name: input.name }
+          : {}),
+        ...(input.venue !== undefined
+          ? { venue: input.venue }
+          : {}),
+        ...(input.category !== undefined
+          ? { category: input.category }
+          : {}),
+        ...(input.startsAt !== undefined
+          ? { startsAt: input.startsAt }
+          : {}),
+        ...(input.price !== undefined
+          ? { price: input.price }
+          : {}),
+        ...(input.imageUrl !== undefined
+          ? { imageUrl: input.imageUrl }
+          : {}),
       };
 
-      const updated = await this.applyConditionalSeatAndFieldUpdate(id, {
-        expectedVersion: input.version,
-        seatDelta,
-        fields,
-        session,
-      });
+      const updated =
+        await this.applyConditionalSeatAndFieldUpdate(
+          id,
+          {
+            expectedVersion: input.version,
+            seatDelta,
+            fields,
+            session,
+          },
+        );
 
       if (updated) {
         if (snapshotChanged) {
@@ -338,10 +545,17 @@ export class MongooseEventRepository implements EventRepository {
             { session },
           ).exec();
         }
-        return { status: 'updated', event: updated };
+
+        return {
+          status: 'updated',
+          event: updated,
+        };
       }
 
-      const latest = await EventModel.findOne({ _id: id, isArchived: false })
+      const latest = await EventModel.findOne({
+        _id: id,
+        isArchived: false,
+      })
         .session(session)
         .select('totalSeats availableSeats version')
         .lean()
@@ -350,28 +564,49 @@ export class MongooseEventRepository implements EventRepository {
       if (!latest) {
         return { status: 'not_found' };
       }
+
       if (latest.version !== input.version) {
         return { status: 'version_conflict' };
       }
-      const soldSeats = latest.totalSeats - latest.availableSeats;
-      return { status: 'seats_below_sold', soldSeats };
+
+      const soldSeats =
+        latest.totalSeats - latest.availableSeats;
+
+      return {
+        status: 'seats_below_sold',
+        soldSeats,
+      };
     });
   }
 
-  async addSeats(id: string, seats: number): Promise<PublicEvent | null> {
+  async addSeats(
+    id: string,
+    seats: number,
+  ): Promise<PublicEvent | null> {
     if (!mongoose.isValidObjectId(id)) {
       return null;
     }
-    return this.applyConditionalSeatAndFieldUpdate(id, { seatDelta: seats });
+
+    return this.applyConditionalSeatAndFieldUpdate(
+      id,
+      { seatDelta: seats },
+    );
   }
 
-  async deleteOrArchive(id: string): Promise<DeleteOrArchiveResult> {
+  async deleteOrArchive(
+    id: string,
+  ): Promise<DeleteOrArchiveResult> {
     if (!mongoose.isValidObjectId(id)) {
       return 'not_found';
     }
 
     return withTransactionRetry(async (session) => {
-      const event = await EventModel.findById(id).session(session).select('_id').lean().exec();
+      const event = await EventModel.findById(id)
+        .session(session)
+        .select('_id')
+        .lean()
+        .exec();
+
       if (!event) {
         return 'not_found';
       }
@@ -380,21 +615,33 @@ export class MongooseEventRepository implements EventRepository {
         eventId: id,
         status: 'confirmed',
       }).session(session);
+
       if (hasConfirmed) {
         return 'has_confirmed_bookings';
       }
 
-      const hasAnyBookings = await BookingModel.exists({ eventId: id }).session(session);
+      const hasAnyBookings = await BookingModel.exists({
+        eventId: id,
+      }).session(session);
+
       if (hasAnyBookings) {
         await EventModel.updateOne(
           { _id: id },
-          { $set: { isArchived: true }, $inc: { version: 1 } },
+          {
+            $set: { isArchived: true },
+            $inc: { version: 1 },
+          },
           { session },
         ).exec();
+
         return 'archived';
       }
 
-      await EventModel.deleteOne({ _id: id }, { session }).exec();
+      await EventModel.deleteOne(
+        { _id: id },
+        { session },
+      ).exec();
+
       return 'deleted';
     });
   }
