@@ -9,6 +9,9 @@ import { LoadingSpinner } from './components/LoadingSpinner';
 import { HomePage } from './pages/HomePage';
 
 const PlaceholderPage = lazy(() => import('./pages/PlaceholderPage'));
+const EventDetailPage = lazy(() => import('./pages/EventDetailPage'));
+const MyBookingsPage = lazy(() => import('./pages/MyBookingsPage'));
+const BookingDetailPage = lazy(() => import('./pages/BookingDetailPage'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
 
@@ -20,22 +23,13 @@ export function AppRoutes() {
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
-          <Route
-            path="events/:id"
-            element={
-              <PlaceholderPage title="Event Details" description="Event detail view coming soon." />
-            }
-          />
+          <Route path="events/:id" element={<EventDetailPage />} />
           <Route path="login" element={<LoginPage />} />
           <Route path="register" element={<RegisterPage />} />
 
           <Route element={<RequireAuth />}>
-            <Route
-              path="bookings"
-              element={
-                <PlaceholderPage title="My Bookings" description="Bookings view coming soon." />
-              }
-            />
+            <Route path="bookings" element={<MyBookingsPage />} />
+            <Route path="bookings/:id" element={<BookingDetailPage />} />
           </Route>
 
           <Route element={<RequireRole allowedRoles={['admin']} />}>

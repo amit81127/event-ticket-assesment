@@ -22,6 +22,18 @@ describe('Frontend Shell & Shared Components', () => {
       nextCursor: null,
       hasMore: false,
     });
+    vi.spyOn(eventsApi, 'fetchEventById').mockResolvedValue({
+      id: 'evt-1',
+      code: 'EVT-1',
+      name: 'Event Details Sample',
+      venue: 'Main Hall',
+      category: 'concert',
+      startsAt: '2027-05-01T19:00:00.000Z',
+      price: 2500,
+      totalSeats: 100,
+      availableSeats: 50,
+      version: 1,
+    });
   });
 
   it('renders Layout header, footer, navigation links, and HomePage', () => {
@@ -46,7 +58,9 @@ describe('Frontend Shell & Shared Components', () => {
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByRole('heading', { name: /event details/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: /event details sample/i }),
+    ).toBeInTheDocument();
 
     render(
       <QueryClientProvider client={createAppQueryClient()}>

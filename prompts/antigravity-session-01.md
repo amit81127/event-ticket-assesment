@@ -264,3 +264,19 @@ Run tests, lint, and typecheck. Report changed files and results.
 Follow the existing architecture and reuse previous frontend components and API client. Do not implement event details or booking functionality yet.
 
 Run tests, lint, and typecheck. Report changed files and results.
+
+19-Implement **Phase 16: Frontend Event Detail & BookModal** from `ARCHITECTURE.md` only.
+
+1. Create an Event Details page.
+2. Fetch and display event details using the event ID.
+3. Show event information and available seats.
+4. Create a BookModal for selecting ticket quantity.
+5. Connect the modal to the booking API.
+6. Show booking success and error messages.
+7. Prevent users from booking more seats than available.
+8. Add loading and validation states.
+9. Write tests for event details and booking functionality.
+
+Follow the existing architecture and reuse previous components. Do not implement My Bookings or admin UI yet.
+
+Run tests, lint, and typecheck. Report changed files and results.
