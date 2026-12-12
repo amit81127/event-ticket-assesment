@@ -22,5 +22,11 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    files: ['src/modules/**/*.model.ts'],
+    rules: {
+      '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
+    },
+  },
   prettier,
 );
