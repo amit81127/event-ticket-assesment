@@ -21,12 +21,12 @@ event-ticket-assesment/
 │   │   └── server.ts       # Bootstrap & graceful SIGTERM/SIGINT drain
 │   ├── tests/              # Unit & mongodb-memory-server replica-set integration tests
 │   └── .env.example
-├── frontend/               # React 19 + Vite + Tailwind + TanStack Query SPA
+├── frontend/               # React 19 + Vite + Tailwind + GSAP + TanStack Query SPA
 │   ├── src/
-│   │   ├── api/            # Typed Axios client + domain API modules
+│   │   ├── api/            # Typed Axios client + Cloudinary direct upload
 │   │   ├── auth/           # AuthProvider, context, Protected/Admin route guards
-│   │   ├── components/     # EventCard, BookModal, DeleteEventDialog, AdminEventModal, etc.
-│   │   └── pages/          # Home, EventDetail, MyBookings, BookingDetail, Admin, AdminBookings
+│   │   ├── components/     # Floating Layout, SearchFilters, EventCard, AdminLayout, Toast, etc.
+│   │   └── pages/          # Home, EventDetail, MyBookings, BookingDetail, Admin, AdminAudit, AdminBookings
 │   ├── tests/              # Vitest + React Testing Library suites
 │   ├── vercel.json         # SPA rewrites & Content-Security-Policy headers
 │   └── .env.example
@@ -57,16 +57,19 @@ cp frontend/.env.example frontend/.env
 
 ### Backend (`backend/.env`)
 
-| Variable         | Required | Default                 | Description                                                   |
-| ---------------- | -------- | ----------------------- | ------------------------------------------------------------- |
-| `NODE_ENV`       | Yes      | `development`           | `development` \| `test` \| `production`                       |
-| `PORT`           | No       | `3000`                  | HTTP listen port (Render injects `PORT` automatically)        |
-| `MONGODB_URI`    | Yes      | —                       | MongoDB replica-set connection string (`?replicaSet=rs0`)     |
-| `JWT_SECRET`     | Yes      | —                       | HS256 signing secret (at least 32 random bytes in production) |
-| `JWT_EXPIRES_IN` | No       | `1h`                    | JWT expiration duration                                       |
-| `CORS_ORIGIN`    | Yes      | `http://localhost:5173` | Comma-separated allowed frontend origin(s)                    |
-| `COOKIE_DOMAIN`  | No       | `""`                    | Optional domain for `HttpOnly` cookie mode                    |
-| `LOG_LEVEL`      | No       | `debug`                 | `debug` \| `info` \| `warn` \| `error`                        |
+| Variable                | Required | Default                 | Description                                                   |
+| ----------------------- | -------- | ----------------------- | ------------------------------------------------------------- |
+| `NODE_ENV`              | Yes      | `development`           | `development` \| `test` \| `production`                       |
+| `PORT`                  | No       | `3000`                  | HTTP listen port (Render injects `PORT` automatically)        |
+| `MONGODB_URI`           | Yes      | —                       | MongoDB replica-set connection string (`?replicaSet=rs0`)     |
+| `JWT_SECRET`            | Yes      | —                       | HS256 signing secret (at least 32 random bytes in production) |
+| `JWT_EXPIRES_IN`        | No       | `1h`                    | JWT expiration duration                                       |
+| `CORS_ORIGIN`           | Yes      | `http://localhost:5173` | Comma-separated allowed frontend origin(s)                    |
+| `COOKIE_DOMAIN`         | No       | `""`                    | Optional domain for `HttpOnly` cookie mode                    |
+| `LOG_LEVEL`             | No       | `debug`                 | `debug` \| `info` \| `warn` \| `error`                        |
+| `CLOUDINARY_CLOUD_NAME` | No       | `""`                    | Cloudinary cloud name for event image uploads                 |
+| `CLOUDINARY_API_KEY`    | No       | `""`                    | Cloudinary API key for signed uploads                         |
+| `CLOUDINARY_API_SECRET` | No       | `""`                    | Cloudinary API secret for server-side upload signing          |
 
 ### Frontend (`frontend/.env`)
 

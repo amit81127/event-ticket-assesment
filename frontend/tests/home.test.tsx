@@ -90,13 +90,13 @@ describe('HomePage Public Catalog', () => {
     expect(await screen.findByText(/no upcoming events found/i)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/search/i), { target: { value: 'jazz' } });
-    fireEvent.click(screen.getByRole('button', { name: /apply filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^search$/i }));
 
     await waitFor(() => {
       expect(fetchSpy).toHaveBeenLastCalledWith({ limit: 12, q: 'jazz' });
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /clear filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /reset/i }));
     await waitFor(() => {
       expect(screen.getByLabelText(/search/i)).toHaveValue('');
     });
@@ -162,7 +162,10 @@ describe('HomePage Public Catalog', () => {
 
     // Load More cursor pagination
     fireEvent.click(screen.getByRole('button', { name: /load more/i }));
-    expect(await screen.findByText('City Derby')).toBeInTheDocument();
+    const derbyCards = await screen.findAllByText('City Derby');
+    expect(derbyCards.length).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { name: /popular events/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /events near you/i })).toBeInTheDocument();
     expect(fetchSpy).toHaveBeenNthCalledWith(2, { limit: 12, cursor: 'cursor-page-2' });
     expect(screen.queryByRole('button', { name: /load more/i })).not.toBeInTheDocument();
 
@@ -170,7 +173,7 @@ describe('HomePage Public Catalog', () => {
     fireEvent.change(screen.getByLabelText(/category/i), { target: { value: 'concert' } });
     fireEvent.change(screen.getByLabelText(/min price/i), { target: { value: '50' } });
     fireEvent.change(screen.getByLabelText(/max price/i), { target: { value: '100' } });
-    fireEvent.click(screen.getByRole('button', { name: /apply filters/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^search$/i }));
 
     await waitFor(() => {
       expect(fetchSpy).toHaveBeenLastCalledWith({

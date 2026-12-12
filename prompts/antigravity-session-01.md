@@ -330,4 +330,76 @@ Follow the existing architecture and reuse previous components and APIs. Do not 
 
 Run tests, lint, and typecheck. Report changed files and results.
 
+24-Redesign the existing Event Ticket Booking System frontend using the attached screenshot as the primary UI reference.
+
+**Design direction:** Modern, premium event discovery and ticket booking platform.
+
+### 1. Navbar
+- Create a transparent floating navbar over the hero image.
+- Add a minimal logo on the left.
+- Add Home, Events, Categories, Location, and About Us navigation.
+- Add Login and Sign Up buttons on the right.
+- Make the navbar responsive.
+
+### 2. Hero Section
+- Use a large full-width festival or live concert background image.
+- Add a dark gradient overlay for readable text.
+- Add a large heading: "Your Gateway to Festivals & Events".
+- Add a short subtitle.
+- Create a floating white search panel overlapping the bottom of the hero.
+- Include date, location, category filters, and a red Search button.
+
+### 3. Event Discovery
+- Add sections for Upcoming Events, Popular Events, and Events Near You.
+- Display events in attractive horizontal scrolling cards.
+- Use large event images with rounded corners.
+- Show event name, location, date, and starting price.
+- Add hover effects and smooth transitions.
+
+### 4. Event Details
+- Use a large event banner.
+- Display event information, venue, date, description, and available seats.
+- Add a prominent booking panel with ticket quantity and Book Now button.
+
+### 5. User Pages
+- Design My Bookings with clean booking cards.
+- Show booking status, event details, date, and cancellation option.
+- Keep the booking experience simple.
+
+### 6. Admin Dashboard
+- Create a separate professional admin dashboard.
+- Add sidebar navigation.
+- Show statistics for events, bookings, users, and available seats.
+- Create clean event and booking management tables.
+- Add create, edit, archive, and delete actions.
+
+### 7. Color System
+Use this consistent palette:
+- Primary: #E63946
+- Secondary: #142B3B
+- Accent: #258F91
+- Soft Accent: #DDF3EA
+- Background: #FFFFFF
+- Light Section: #F5F7F8
+- Text: #17212B
+- Muted Text: #718096
+
+### 8. UI Quality
+- Use Inter or Poppins typography.
+- Use rounded cards and subtle shadows.
+- Add smooth hover animations.
+- Use responsive layouts for desktop, tablet, and mobile.
+- Add skeleton loaders, empty states, error states, and toast notifications.
+- Maintain consistent spacing and typography.
+- Make the design visually polished and production-ready.
+
+### Important Development Rules
+- First inspect the existing frontend structure and components.
+- Preserve all existing backend APIs and business logic.
+- Do not modify backend code.
+- Do not break authentication, routing, event listing, booking, cancellation, or admin functionality.
+- Reuse existing API integrations and data.
+- Do not replace real API data with hardcoded demo data.
+- Implement the redesign in the existing frontend project.
+
 

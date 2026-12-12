@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, type SyntheticEvent } from 'react';
+import { useState, type ChangeEvent, type SyntheticEvent } from 'react';
 import { ApiError } from '../api/client';
-import { createEvent, updateEvent } from '../api/events.api';
+import { createEvent, updateEvent, uploadEventImage } from '../api/events.api';
 import type { EventCategory, PublicEvent } from '../api/types';
 import { toLocalDateTimeInputValue } from '../utils/format';
 import { ErrorBanner } from './ErrorBanner';
@@ -27,6 +27,9 @@ export function AdminEventModal({ event, isOpen, onClose, onSuccess }: AdminEven
   );
   const [priceDollars, setPriceDollars] = useState(event ? (event.price / 100).toFixed(2) : '');
   const [totalSeatsInput, setTotalSeatsInput] = useState(event ? String(event.totalSeats) : '100');
+  const [imageUrl, setImageUrl] = useState(event?.imageUrl ?? '');
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const mutation = useMutation({
@@ -38,6 +41,7 @@ export function AdminEventModal({ event, isOpen, onClose, onSuccess }: AdminEven
       startsAt: string;
       price: number;
       totalSeats: number;
+      imageUrl?: string;
     }) =>
       event ? updateEvent(event.id, { version: event.version, ...payload }) : createEvent(payload),
     onSuccess: (saved) => {
@@ -55,6 +59,23 @@ export function AdminEventModal({ event, isOpen, onClose, onSuccess }: AdminEven
   if (!isOpen) {
     return null;
   }
+
+  const handleImageFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      return;
+    }
+    setUploadError(null);
+    setIsUploadingImage(true);
+    try {
+      const uploadedUrl = await uploadEventImage(file);
+      setImageUrl(uploadedUrl);
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Failed to upload event image.');
+    } finally {
+      setIsUploadingImage(false);
+    }
+  };
 
   const handleSubmit = (e: SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -104,6 +125,7 @@ export function AdminEventModal({ event, isOpen, onClose, onSuccess }: AdminEven
       startsAt: parsedDate.toISOString(),
       price: Math.round(parsedPrice * 100),
       totalSeats: parsedSeats,
+      ...(imageUrl.trim() ? { imageUrl: imageUrl.trim() } : isEdit ? { imageUrl: '' } : {}),
     });
   };
 
@@ -264,18 +286,56 @@ export function AdminEventModal({ event, isOpen, onClose, onSuccess }: AdminEven
             </div>
           </div>
 
+          <div>
+            <label htmlFor="event-image-file" className="block text-sm font-medium text-slate-700">
+              Event Image (Cloudinary)
+            </label>
+            <input
+              id="event-image-file"
+              type="file"
+              accept="image/*"
+              disabled={isUploadingImage || mutation.isPending}
+              onChange={(e) => {
+                void handleImageFileChange(e);
+              }}
+              className="mt-1 block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100"
+            />
+            {isUploadingImage ? (
+              <p className="mt-1 text-xs text-indigo-600">Uploading image...</p>
+            ) : null}
+            {uploadError ? <p className="mt-1 text-xs text-rose-600">{uploadError}</p> : null}
+            {imageUrl ? (
+              <div className="mt-2 flex items-center gap-3">
+                <img
+                  src={imageUrl}
+                  alt="Event preview"
+                  className="h-16 w-24 rounded-lg border border-slate-200 object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setImageUrl('');
+                  }}
+                  className="text-xs font-medium text-rose-600 hover:underline"
+                >
+                  Remove image
+                </button>
+              </div>
+            ) : null}
+          </div>
+
           <div className="flex items-center justify-end gap-3 pt-2">
             <button
               type="button"
               onClick={onClose}
-              disabled={mutation.isPending}
+              disabled={mutation.isPending || isUploadingImage}
               className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60"
             >
               Cancel
             </button>
             <button
               type="submit"
-              disabled={mutation.isPending}
+              disabled={mutation.isPending || isUploadingImage}
               className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {mutation.isPending ? 'Saving...' : isEdit ? 'Save Changes' : 'Create Event'}

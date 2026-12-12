@@ -82,6 +82,7 @@ export class EventService {
       startsAt: input.startsAt,
       price: input.price,
       totalSeats: input.totalSeats,
+      ...(input.imageUrl ? { imageUrl: input.imageUrl } : {}),
     });
 
     this.invalidateCatalogCache();
@@ -102,6 +103,7 @@ export class EventService {
       ...(input.startsAt !== undefined ? { startsAt: input.startsAt } : {}),
       ...(input.price !== undefined ? { price: input.price } : {}),
       ...(input.totalSeats !== undefined ? { totalSeats: input.totalSeats } : {}),
+      ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
     });
 
     if (result.status === 'not_found') {

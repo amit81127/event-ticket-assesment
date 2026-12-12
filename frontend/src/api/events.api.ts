@@ -20,6 +20,7 @@ export interface CreateEventPayload {
   startsAt: string;
   price: number;
   totalSeats: number;
+  imageUrl?: string;
 }
 
 export interface UpdateEventPayload {
@@ -31,6 +32,15 @@ export interface UpdateEventPayload {
   startsAt?: string;
   price?: number;
   totalSeats?: number;
+  imageUrl?: string;
+}
+
+export interface CloudinaryUploadSignature {
+  cloudName: string;
+  apiKey: string;
+  timestamp: number;
+  signature: string;
+  folder: string;
 }
 
 function hasSearchFilters(params: EventSearchParams): boolean {
@@ -84,4 +94,33 @@ export async function addEventSeats(id: string, seats: number): Promise<PublicEv
 
 export function deleteEvent(id: string): Promise<{ action: 'deleted' | 'archived' }> {
   return apiDelete<{ action: 'deleted' | 'archived' }>(`/events/${id}`);
+}
+
+export function getEventImageUploadSignature(): Promise<CloudinaryUploadSignature> {
+  return apiPost<CloudinaryUploadSignature>('/events/upload-signature');
+}
+
+export async function uploadEventImage(file: File): Promise<string> {
+  const sig = await getEventImageUploadSignature();
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('api_key', sig.apiKey);
+  formData.append('timestamp', String(sig.timestamp));
+  formData.append('signature', sig.signature);
+  formData.append('folder', sig.folder);
+
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${sig.cloudName}/image/upload`, {
+    method: 'POST',
+    body: formData,
+  });
+
+  if (!response.ok) {
+    throw new Error('Failed to upload image to Cloudinary');
+  }
+
+  const data = (await response.json()) as { secure_url?: string };
+  if (!data.secure_url) {
+    throw new Error('Cloudinary upload did not return an image URL');
+  }
+  return data.secure_url;
 }

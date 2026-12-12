@@ -1,1 +1,48 @@
 @import 'tailwindcss';
+
+:root {
+  --color-primary: #e63946;
+  --color-secondary: #142b3b;
+  --color-accent: #258f91;
+  --color-soft-accent: #ddf3ea;
+  --color-bg: #ffffff;
+  --color-light-section: #f5f7f8;
+  --color-text: #17212b;
+  --color-muted: #718096;
+}
+
+@layer base {
+  html {
+    font-family:
+      'Inter',
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      Roboto,
+      sans-serif;
+    color: var(--color-text);
+    background-color: var(--color-bg);
+    scroll-behavior: smooth;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family:
+      'Poppins',
+      'Inter',
+      -apple-system,
+      BlinkMacSystemFont,
+      sans-serif;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

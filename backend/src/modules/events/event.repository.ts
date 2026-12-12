@@ -20,6 +20,7 @@ export interface PublicEvent {
   price: number;
   totalSeats: number;
   availableSeats: number;
+  imageUrl?: string;
   version: number;
 }
 
@@ -43,6 +44,7 @@ export interface CreateEventRecordInput {
   startsAt: Date;
   price: number;
   totalSeats: number;
+  imageUrl?: string;
 }
 
 export interface UpdateEventRecordInput {
@@ -54,6 +56,7 @@ export interface UpdateEventRecordInput {
   startsAt?: Date;
   price?: number;
   totalSeats?: number;
+  imageUrl?: string;
 }
 
 export type UpdateEventRepoResult =
@@ -74,7 +77,7 @@ export interface EventRepository {
 }
 
 const PUBLIC_EVENT_PROJECTION =
-  '_id code name venue category startsAt price totalSeats availableSeats version';
+  '_id code name venue category startsAt price totalSeats availableSeats imageUrl version';
 
 function toPublicEvent(
   doc: Pick<
@@ -88,6 +91,7 @@ function toPublicEvent(
     | 'price'
     | 'totalSeats'
     | 'availableSeats'
+    | 'imageUrl'
     | 'version'
   >,
 ): PublicEvent {
@@ -101,6 +105,7 @@ function toPublicEvent(
     price: doc.price,
     totalSeats: doc.totalSeats,
     availableSeats: doc.availableSeats,
+    ...(doc.imageUrl ? { imageUrl: doc.imageUrl } : {}),
     version: doc.version,
   };
 }
@@ -117,7 +122,7 @@ interface ConditionalUpdateParams {
   expectedVersion?: number;
   seatDelta?: number;
   fields?: Partial<
-    Pick<EventDocument, 'code' | 'name' | 'venue' | 'category' | 'startsAt' | 'price'>
+    Pick<EventDocument, 'code' | 'name' | 'venue' | 'category' | 'startsAt' | 'price' | 'imageUrl'>
   >;
   session?: ClientSession;
 }
@@ -209,6 +214,7 @@ export class MongooseEventRepository implements EventRepository {
         price: input.price,
         totalSeats: input.totalSeats,
         availableSeats: input.totalSeats,
+        ...(input.imageUrl ? { imageUrl: input.imageUrl } : {}),
       });
       return toPublicEvent(doc);
     } catch (err) {
@@ -305,6 +311,7 @@ export class MongooseEventRepository implements EventRepository {
         ...(input.category !== undefined ? { category: input.category } : {}),
         ...(input.startsAt !== undefined ? { startsAt: input.startsAt } : {}),
         ...(input.price !== undefined ? { price: input.price } : {}),
+        ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
       };
 
       const updated = await this.applyConditionalSeatAndFieldUpdate(id, {
