@@ -141,4 +141,60 @@ describe('Express app shell (integration)', () => {
     });
     expect(accessLog?.['durationMs']).toBeTypeOf('number');
   });
+
+  it('reads CORS_ORIGIN env var, handles OPTIONS preflight, and blocks disallowed origins', async () => {
+    const previousOrigin = process.env['CORS_ORIGIN'];
+    const vercelOrigin = 'https://event-ticket-assesment-frontend-2gf.vercel.app';
+    process.env['CORS_ORIGIN'] = vercelOrigin;
+
+    try {
+      const app = createApp({
+        registerRoutes: (router) => {
+          router.get('/api/events', (_req, res) => {
+            res.status(200).json({ items: [] });
+          });
+          router.get('/api/auth/me', (_req, res) => {
+            res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Auth required' } });
+          });
+          router.post('/api/auth/login', (_req, res) => {
+            res.status(200).json({ token: 'tok' });
+          });
+        },
+      });
+
+      const preflight = await request(app)
+        .options('/api/auth/login')
+        .set('Origin', vercelOrigin)
+        .set('Access-Control-Request-Method', 'POST')
+        .set('Access-Control-Request-Headers', 'Content-Type, Authorization');
+
+      expect(preflight.status).toBe(204);
+      expect(preflight.headers['access-control-allow-origin']).toBe(vercelOrigin);
+      expect(preflight.headers['access-control-allow-credentials']).toBe('true');
+      expect(preflight.headers['access-control-allow-methods']).toContain('POST');
+      expect(preflight.headers['access-control-allow-headers']).toContain('Content-Type');
+      expect(preflight.headers['access-control-allow-headers']).toContain('Authorization');
+
+      const eventsRes = await request(app).get('/api/events').set('Origin', vercelOrigin);
+      expect(eventsRes.status).toBe(200);
+      expect(eventsRes.headers['access-control-allow-origin']).toBe(vercelOrigin);
+      expect(eventsRes.headers['access-control-allow-credentials']).toBe('true');
+
+      const meRes = await request(app).get('/api/auth/me').set('Origin', vercelOrigin);
+      expect(meRes.status).toBe(401);
+      expect(meRes.headers['access-control-allow-origin']).toBe(vercelOrigin);
+      expect(meRes.headers['access-control-allow-credentials']).toBe('true');
+
+      const rejected = await request(app)
+        .get('/api/events')
+        .set('Origin', 'https://malicious.example.com');
+      expect(rejected.headers['access-control-allow-origin']).toBeUndefined();
+    } finally {
+      if (previousOrigin === undefined) {
+        delete process.env['CORS_ORIGIN'];
+      } else {
+        process.env['CORS_ORIGIN'] = previousOrigin;
+      }
+    }
+  });
 });
