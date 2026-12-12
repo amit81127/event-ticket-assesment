@@ -135,3 +135,19 @@ Report the files created/modified and actual verification results.
 - Run lint, TypeScript checks, and relevant tests.
 - Fix all errors before completion.
 - Report created/modified files and actual test results.
+
+10-Implement **Phase 7: Auth Module** from `ARCHITECTURE.md` only.
+
+1. Create auth routes and services for **register, login, logout, and me**.
+2. Use the existing User model and repository from Phase 6.
+3. Hash passwords using bcrypt before saving.
+4. Verify passwords during login.
+5. Generate and verify JWT tokens using the existing security middleware.
+6. Support secure HttpOnly cookies and Bearer token authentication.
+7. Prevent duplicate email registration.
+8. Add proper validation and error handling.
+9. Write tests for registration, login, logout, and current-user endpoints.
+
+Follow the existing architecture and reuse previous phases. Do not modify unrelated modules or add new features.
+
+Run tests, lint, and typecheck. Report changed files and results.
