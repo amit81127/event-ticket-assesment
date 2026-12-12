@@ -1,5 +1,8 @@
 import { createApp } from './app.js';
 import { parseEnv } from './config/index.js';
+import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { AuthService } from './modules/auth/auth.service.js';
+import { MongooseUserRepository } from './modules/users/user.repository.js';
 import { connectToDatabase, disconnectFromDatabase, pingDatabase } from './shared/db.js';
 import { createLogger } from './shared/logger.js';
 
@@ -20,11 +23,28 @@ async function startServer(): Promise<void> {
   }
 
   let shuttingDown = false;
+  const userRepository = new MongooseUserRepository();
+  const authService = new AuthService({
+    userRepository,
+    jwtSecret: config.jwtSecret,
+    jwtExpiresIn: config.jwtExpiresIn,
+  });
+  const authRouter = createAuthRouter({
+    authService,
+    jwtSecret: config.jwtSecret,
+    corsOrigins: config.corsOrigins,
+    cookieSecure: config.nodeEnv === 'production',
+    ...(config.cookieDomain ? { cookieDomain: config.cookieDomain } : {}),
+  });
+
   const app = createApp({
     corsOrigins: config.corsOrigins,
     logger,
     isShuttingDown: () => shuttingDown,
     checkDatabaseReady: pingDatabase,
+    registerRoutes: (router) => {
+      router.use('/api/auth', authRouter);
+    },
   });
 
   const server = app.listen(config.port, () => {
