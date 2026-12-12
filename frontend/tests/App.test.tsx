@@ -1,14 +1,23 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as authApi from '../src/api/auth.api';
 import { ApiError } from '../src/api/client';
 import { createAppQueryClient } from '../src/api/queryClient';
 import { App, AppRoutes } from '../src/App';
+import { AuthProvider } from '../src/auth/AuthProvider';
 import { ErrorBanner } from '../src/components/ErrorBanner';
 import { LoadingSpinner } from '../src/components/LoadingSpinner';
 
 describe('Frontend Shell & Shared Components', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(authApi, 'fetchCurrentUser').mockRejectedValue(
+      new ApiError(401, 'UNAUTHORIZED', 'Not signed in'),
+    );
+  });
+
   it('renders Layout header, footer, navigation links, and HomePage', () => {
     render(<App />);
 
@@ -23,19 +32,23 @@ describe('Frontend Shell & Shared Components', () => {
   it('navigates to lazy placeholder routes and 404 fallback', async () => {
     render(
       <QueryClientProvider client={createAppQueryClient()}>
-        <MemoryRouter initialEntries={['/bookings']}>
-          <AppRoutes />
-        </MemoryRouter>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/events/evt-1']}>
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByRole('heading', { name: /my bookings/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /event details/i })).toBeInTheDocument();
 
     render(
       <QueryClientProvider client={createAppQueryClient()}>
-        <MemoryRouter initialEntries={['/unknown-route']}>
-          <AppRoutes />
-        </MemoryRouter>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/unknown-route']}>
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
       </QueryClientProvider>,
     );
 

@@ -234,3 +234,20 @@ Run tests, lint, and typecheck. Report changed files and results.
 Follow the existing architecture and reuse previous phases. Do not implement authentication pages or event booking UI yet.
 
 Run tests, lint, and typecheck. Report changed files and results.
+
+17-Implement **Phase 14: Frontend Auth Context, Guards & Auth Pages** from `ARCHITECTURE.md` only.
+
+1. Create an Auth Context to manage the logged-in user.
+2. Connect the frontend to the register, login, logout, and me APIs.
+3. Store and update authentication state correctly.
+4. Create protected routes for authenticated users.
+5. Create admin-only routes for admin users.
+6. Build Login and Register pages with form validation.
+7. Add logout functionality.
+8. Handle loading states and authentication errors.
+9. Add tests for authentication context, route guards, and auth pages.
+
+Follow the existing architecture and reuse previous phases. Do not implement the event catalog or booking UI yet.
+
+Run tests, lint, and typecheck. Report changed files and results.
+

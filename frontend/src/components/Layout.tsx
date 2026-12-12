@@ -1,14 +1,23 @@
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useAuth } from '../auth/authContext';
 
-const NAV_ITEMS = [
-  { to: '/', label: 'Events', end: true },
-  { to: '/bookings', label: 'My Bookings', end: false },
-  { to: '/admin', label: 'Admin', end: false },
-  { to: '/login', label: 'Login', end: false },
-  { to: '/register', label: 'Register', end: false },
-] as const;
+function navLinkClass({ isActive }: { isActive: boolean }): string {
+  return `rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+    isActive
+      ? 'bg-indigo-50 text-indigo-700'
+      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+  }`;
+}
 
 export function Layout() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    await logout();
+    void navigate('/login');
+  };
+
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
       <header className="border-b border-slate-200 bg-white">
@@ -20,23 +29,46 @@ export function Layout() {
             Event Ticket Booking
           </Link>
 
-          <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-2 sm:gap-4">
-            {NAV_ITEMS.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) =>
-                  `rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'bg-indigo-50 text-indigo-700'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                  }`
-                }
-              >
-                {item.label}
+          <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <NavLink to="/" end className={navLinkClass}>
+              Events
+            </NavLink>
+
+            {user && (
+              <NavLink to="/bookings" className={navLinkClass}>
+                My Bookings
               </NavLink>
-            ))}
+            )}
+
+            {user?.role === 'admin' && (
+              <NavLink to="/admin" className={navLinkClass}>
+                Admin
+              </NavLink>
+            )}
+
+            {user ? (
+              <div className="flex items-center gap-2 pl-2">
+                <span className="hidden text-xs text-slate-500 sm:inline">{user.email}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleLogout();
+                  }}
+                  className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
+                >
+                  Logout
+                </button>
+              </div>
+            ) : (
+              <>
+                <NavLink to="/login" className={navLinkClass}>
+                  Login
+                </NavLink>
+                <NavLink to="/register" className={navLinkClass}>
+                  Register
+                </NavLink>
+              </>
+            )}
           </nav>
         </div>
       </header>
