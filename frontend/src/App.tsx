@@ -2,11 +2,15 @@ import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { createAppQueryClient } from './api/queryClient';
+import { AuthProvider } from './auth/AuthProvider';
+import { RequireAuth, RequireRole } from './auth/RouteGuards';
 import { Layout } from './components/Layout';
 import { LoadingSpinner } from './components/LoadingSpinner';
 import { HomePage } from './pages/HomePage';
 
 const PlaceholderPage = lazy(() => import('./pages/PlaceholderPage'));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/RegisterPage'));
 
 const defaultQueryClient = createAppQueryClient();
 
@@ -22,28 +26,27 @@ export function AppRoutes() {
               <PlaceholderPage title="Event Details" description="Event detail view coming soon." />
             }
           />
-          <Route
-            path="login"
-            element={<PlaceholderPage title="Login" description="Sign in view coming soon." />}
-          />
-          <Route
-            path="register"
-            element={
-              <PlaceholderPage title="Register" description="Registration view coming soon." />
-            }
-          />
-          <Route
-            path="bookings"
-            element={
-              <PlaceholderPage title="My Bookings" description="Bookings view coming soon." />
-            }
-          />
-          <Route
-            path="admin"
-            element={
-              <PlaceholderPage title="Admin Dashboard" description="Admin tools coming soon." />
-            }
-          />
+          <Route path="login" element={<LoginPage />} />
+          <Route path="register" element={<RegisterPage />} />
+
+          <Route element={<RequireAuth />}>
+            <Route
+              path="bookings"
+              element={
+                <PlaceholderPage title="My Bookings" description="Bookings view coming soon." />
+              }
+            />
+          </Route>
+
+          <Route element={<RequireRole allowedRoles={['admin']} />}>
+            <Route
+              path="admin"
+              element={
+                <PlaceholderPage title="Admin Dashboard" description="Admin tools coming soon." />
+              }
+            />
+          </Route>
+
           <Route
             path="*"
             element={
@@ -62,9 +65,11 @@ export function AppRoutes() {
 export function App({ queryClient = defaultQueryClient }: { queryClient?: QueryClient }) {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <AppRoutes />
-      </BrowserRouter>
+      <AuthProvider>
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
