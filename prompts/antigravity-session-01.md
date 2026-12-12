@@ -151,3 +151,16 @@ Report the files created/modified and actual verification results.
 Follow the existing architecture and reuse previous phases. Do not modify unrelated modules or add new features.
 
 Run tests, lint, and typecheck. Report changed files and results.
+
+11-Implement **Phase 8: Events Schema & ESR Indexes** from `ARCHITECTURE.md` only.
+
+1. Create `modules/events/event.model.ts` using Mongoose.
+2. Add all event fields defined in the architecture.
+3. Add required validation and default values.
+4. Create the required ESR (Equality, Sort, Range) compound indexes.
+5. Add indexes for event filtering and sorting as specified in the architecture.
+6. Write tests for schema validation, defaults, and indexes.
+
+Follow the existing architecture and reuse previous phases. Do not implement event APIs, booking logic, or unrelated features.
+
+Run tests, lint, and typecheck. Report changed files and results.
