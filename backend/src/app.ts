@@ -32,33 +32,40 @@ export function createApp(options: CreateAppOptions = {}): Express {
   const logger = options.logger ?? createLogger();
   const isShuttingDown = options.isShuttingDown ?? (() => false);
   const checkDatabaseReady = options.checkDatabaseReady ?? pingDatabase;
+  const rawCorsOrigins =
+    options.corsOrigins ??
+    (process.env['CORS_ORIGIN']
+      ? process.env['CORS_ORIGIN'].split(',')
+      : ['http://localhost:5173']);
   const allowedOrigins = new Set(
-    (options.corsOrigins ?? ['http://localhost:5173']).map((origin) =>
-      origin.trim().replace(/\/+$/, ''),
-    ),
+    rawCorsOrigins.map((origin) => origin.trim().replace(/\/+$/, '')).filter((o) => o.length > 0),
   );
+
+  const corsOptions: cors.CorsOptions = {
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.has(origin.replace(/\/+$/, ''))) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ALLOWED_CORS_HEADERS,
+    exposedHeaders: ['X-Request-Id'],
+    maxAge: 86400,
+  };
 
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
-  app.use(helmet());
-  app.use(compression());
-
+  app.use(cors(corsOptions));
+  app.options('/{*splat}', cors(corsOptions));
   app.use(
-    cors({
-      origin: (origin, callback) => {
-        if (!origin || allowedOrigins.has(origin.replace(/\/+$/, ''))) {
-          callback(null, true);
-          return;
-        }
-        callback(null, false);
-      },
-      credentials: true,
-      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ALLOWED_CORS_HEADERS,
-      exposedHeaders: ['X-Request-Id'],
-      maxAge: 86400,
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
     }),
   );
+  app.use(compression());
 
   app.use((req: Request, res: Response, next: NextFunction) => {
     const incomingId = req.header('x-request-id');
