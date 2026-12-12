@@ -86,6 +86,19 @@ export function createEventRouter(options: EventRouterOptions): Router {
         res.status(200).json({ event });
       },
     );
+
+    router.delete(
+      '/:id',
+      auth,
+      csrf,
+      requireRole('admin'),
+      validate({ params: eventIdParamSchema }),
+      async (req, res) => {
+        const { id } = req.params;
+        const result = await options.eventService.deleteEvent(id);
+        res.status(200).json(result);
+      },
+    );
   }
 
   return router;

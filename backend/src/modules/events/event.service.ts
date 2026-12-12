@@ -131,6 +131,22 @@ export class EventService {
     return updated;
   }
 
+  async deleteEvent(id: string): Promise<{ action: 'deleted' | 'archived' }> {
+    const result = await this.eventRepository.deleteOrArchive(id);
+    if (result === 'not_found') {
+      throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
+    }
+    if (result === 'has_confirmed_bookings') {
+      throw new ConflictError(
+        'Cannot delete event with confirmed bookings; cancel them first',
+        'EVENT_HAS_CONFIRMED_BOOKINGS',
+      );
+    }
+
+    this.invalidateCatalogCache();
+    return { action: result };
+  }
+
   invalidateCatalogCache(): void {
     this.cache.clear();
   }

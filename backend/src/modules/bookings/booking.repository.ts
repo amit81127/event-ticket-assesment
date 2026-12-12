@@ -1,11 +1,18 @@
-import { isValidObjectId, Types } from 'mongoose';
+import { isValidObjectId, Types, type FilterQuery } from 'mongoose';
 import { withTransactionRetry } from '../../shared/db.js';
 import {
   ConflictError,
+  ForbiddenError,
   NotFoundError,
   UnauthorizedError,
   UnprocessableEntityError,
 } from '../../shared/errors.js';
+import {
+  buildPaginatedResult,
+  encodeDateIdCursor,
+  type DateIdCursor,
+  type PaginatedResult,
+} from '../../shared/pagination.js';
 import { EventModel } from '../events/event.model.js';
 import {
   BookingModel,
@@ -41,8 +48,38 @@ export interface BookTicketsTxResult {
   deduplicated: boolean;
 }
 
+export interface BookingListOptions {
+  status?: BookingStatus;
+  cursor?: DateIdCursor;
+  limit: number;
+}
+
+export interface CancelByOwnerInput {
+  bookingId: string;
+  userId: string;
+  now: Date;
+}
+
+export interface CancelAllForEventInput {
+  eventId: string;
+  now: Date;
+}
+
+export interface CancelAllForEventResult {
+  cancelledCount: number;
+  restoredSeats: number;
+}
+
 export interface BookingRepository {
   bookTicketsTransaction(input: BookTicketsTxInput): Promise<BookTicketsTxResult>;
+  findById(id: string): Promise<BookingRecord | null>;
+  findByUser(userId: string, options: BookingListOptions): Promise<PaginatedResult<BookingRecord>>;
+  findByEvent(
+    eventId: string,
+    options: BookingListOptions,
+  ): Promise<PaginatedResult<BookingRecord>>;
+  cancelByOwnerTransaction(input: CancelByOwnerInput): Promise<BookingRecord>;
+  cancelAllForEventTransaction(input: CancelAllForEventInput): Promise<CancelAllForEventResult>;
 }
 
 const BOOKING_PROJECTION =
@@ -197,5 +234,193 @@ export class MongooseBookingRepository implements BookingRepository {
 
       throw err;
     }
+  }
+
+  async findById(id: string): Promise<BookingRecord | null> {
+    if (!isValidObjectId(id)) {
+      return null;
+    }
+    const doc = await BookingModel.findById(id)
+      .read('primary')
+      .select(BOOKING_PROJECTION)
+      .lean()
+      .exec();
+    return doc ? toBookingRecord(doc) : null;
+  }
+
+  private async queryPaginatedBookings(
+    baseFilter: FilterQuery<BookingDocument>,
+    options: BookingListOptions,
+  ): Promise<PaginatedResult<BookingRecord>> {
+    const conditions: FilterQuery<BookingDocument>[] = [baseFilter];
+    if (options.status) {
+      conditions.push({ status: options.status });
+    }
+    if (options.cursor) {
+      const cursorId = new Types.ObjectId(options.cursor.id);
+      conditions.push({
+        $or: [
+          { bookedAt: { $lt: options.cursor.startsAt } },
+          { bookedAt: options.cursor.startsAt, _id: { $lt: cursorId } },
+        ],
+      });
+    }
+
+    const filter: FilterQuery<BookingDocument> =
+      conditions.length === 1 && conditions[0] ? conditions[0] : { $and: conditions };
+
+    const docs = await BookingModel.find(filter)
+      .read('primary')
+      .select(BOOKING_PROJECTION)
+      .sort({ bookedAt: -1, _id: -1 })
+      .limit(options.limit + 1)
+      .lean()
+      .exec();
+
+    const mapped = docs.map(toBookingRecord);
+    return buildPaginatedResult(mapped, options.limit, (last) =>
+      encodeDateIdCursor(last.bookedAt, last.id),
+    );
+  }
+
+  async findByUser(
+    userId: string,
+    options: BookingListOptions,
+  ): Promise<PaginatedResult<BookingRecord>> {
+    if (!isValidObjectId(userId)) {
+      return { items: [], nextCursor: null, hasMore: false };
+    }
+    return this.queryPaginatedBookings({ userId: new Types.ObjectId(userId) }, options);
+  }
+
+  async findByEvent(
+    eventId: string,
+    options: BookingListOptions,
+  ): Promise<PaginatedResult<BookingRecord>> {
+    if (!isValidObjectId(eventId)) {
+      throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
+    }
+    const eventExists = await EventModel.exists({ _id: eventId }).exec();
+    if (!eventExists) {
+      throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
+    }
+    return this.queryPaginatedBookings({ eventId: new Types.ObjectId(eventId) }, options);
+  }
+
+  async cancelByOwnerTransaction(input: CancelByOwnerInput): Promise<BookingRecord> {
+    if (!isValidObjectId(input.bookingId)) {
+      throw new NotFoundError('Booking not found', 'BOOKING_NOT_FOUND');
+    }
+
+    return withTransactionRetry(async (session) => {
+      const existing = await BookingModel.findById(input.bookingId)
+        .session(session)
+        .select(BOOKING_PROJECTION)
+        .lean()
+        .exec();
+
+      if (!existing) {
+        throw new NotFoundError('Booking not found', 'BOOKING_NOT_FOUND');
+      }
+      if (existing.userId.toString() !== input.userId) {
+        throw new ForbiddenError('Only the booking owner can cancel this booking', 'FORBIDDEN');
+      }
+      if (existing.status === 'cancelled') {
+        throw new ConflictError('Booking is already cancelled', 'BOOKING_ALREADY_CANCELLED');
+      }
+
+      const event = await EventModel.findById(existing.eventId)
+        .session(session)
+        .select('startsAt')
+        .lean()
+        .exec();
+      const startsAt = event?.startsAt ?? existing.eventSnapshot.startsAt;
+      if (startsAt.getTime() <= input.now.getTime()) {
+        throw new UnprocessableEntityError(
+          'Cannot cancel booking after event has started',
+          'EVENT_STARTED',
+        );
+      }
+
+      const updated = await BookingModel.findOneAndUpdate(
+        {
+          _id: input.bookingId,
+          userId: input.userId,
+          status: 'confirmed',
+        },
+        {
+          $set: {
+            status: 'cancelled',
+            cancelledAt: input.now,
+          },
+        },
+        { new: true, session },
+      )
+        .select(BOOKING_PROJECTION)
+        .lean()
+        .exec();
+
+      if (!updated) {
+        throw new ConflictError('Booking is already cancelled', 'BOOKING_ALREADY_CANCELLED');
+      }
+
+      await EventModel.updateOne(
+        { _id: existing.eventId },
+        { $inc: { availableSeats: existing.tickets } },
+        { session },
+      ).exec();
+
+      return toBookingRecord(updated);
+    });
+  }
+
+  async cancelAllForEventTransaction(
+    input: CancelAllForEventInput,
+  ): Promise<CancelAllForEventResult> {
+    if (!isValidObjectId(input.eventId)) {
+      throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
+    }
+
+    return withTransactionRetry(async (session) => {
+      const event = await EventModel.findById(input.eventId)
+        .session(session)
+        .select('_id')
+        .lean()
+        .exec();
+      if (!event) {
+        throw new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
+      }
+
+      const confirmed = await BookingModel.find({
+        eventId: input.eventId,
+        status: 'confirmed',
+      })
+        .session(session)
+        .select('_id tickets')
+        .lean()
+        .exec();
+
+      if (confirmed.length === 0) {
+        return { cancelledCount: 0, restoredSeats: 0 };
+      }
+
+      const restoredSeats = confirmed.reduce((sum, item) => sum + item.tickets, 0);
+      await BookingModel.updateMany(
+        { _id: { $in: confirmed.map((item) => item._id) }, status: 'confirmed' },
+        { $set: { status: 'cancelled', cancelledAt: input.now } },
+        { session },
+      ).exec();
+
+      await EventModel.updateOne(
+        { _id: input.eventId },
+        { $inc: { availableSeats: restoredSeats } },
+        { session },
+      ).exec();
+
+      return {
+        cancelledCount: confirmed.length,
+        restoredSeats,
+      };
+    });
   }
 }

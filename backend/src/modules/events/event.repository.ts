@@ -1,4 +1,5 @@
-import { isValidObjectId, Types, type FilterQuery } from 'mongoose';
+import { isValidObjectId, Types, type ClientSession, type FilterQuery } from 'mongoose';
+import { withTransactionRetry } from '../../shared/db.js';
 import { ConflictError } from '../../shared/errors.js';
 import {
   buildPaginatedResult,
@@ -6,6 +7,7 @@ import {
   type DateIdCursor,
   type PaginatedResult,
 } from '../../shared/pagination.js';
+import { BookingModel } from '../bookings/booking.model.js';
 import { EventModel, type EventCategory, type EventDocument } from './event.model.js';
 
 export interface PublicEvent {
@@ -60,12 +62,15 @@ export type UpdateEventRepoResult =
   | { status: 'version_conflict' }
   | { status: 'seats_below_sold'; soldSeats: number };
 
+export type DeleteOrArchiveResult = 'deleted' | 'archived' | 'not_found' | 'has_confirmed_bookings';
+
 export interface EventRepository {
   findUpcoming(filters: EventListFilters): Promise<PaginatedResult<PublicEvent>>;
   findPublicById(id: string): Promise<PublicEvent | null>;
   create(input: CreateEventRecordInput): Promise<PublicEvent>;
   updateWithVersion(id: string, input: UpdateEventRecordInput): Promise<UpdateEventRepoResult>;
   addSeats(id: string, seats: number): Promise<PublicEvent | null>;
+  deleteOrArchive(id: string): Promise<DeleteOrArchiveResult>;
 }
 
 const PUBLIC_EVENT_PROJECTION =
@@ -114,6 +119,7 @@ interface ConditionalUpdateParams {
   fields?: Partial<
     Pick<EventDocument, 'code' | 'name' | 'venue' | 'category' | 'startsAt' | 'price'>
   >;
+  session?: ClientSession;
 }
 
 export class MongooseEventRepository implements EventRepository {
@@ -240,6 +246,7 @@ export class MongooseEventRepository implements EventRepository {
       const updated = await EventModel.findOneAndUpdate(filter, update, {
         new: true,
         runValidators: true,
+        ...(params.session ? { session: params.session } : {}),
       })
         .select(PUBLIC_EVENT_PROJECTION)
         .lean()
@@ -262,61 +269,86 @@ export class MongooseEventRepository implements EventRepository {
       return { status: 'not_found' };
     }
 
-    let seatDelta = 0;
-    if (input.totalSeats !== undefined) {
-      const current = await EventModel.findOne({ _id: id, isArchived: false })
-        .read('primary')
+    const snapshotChanged =
+      input.code !== undefined ||
+      input.name !== undefined ||
+      input.venue !== undefined ||
+      input.startsAt !== undefined;
+
+    return withTransactionRetry(async (session) => {
+      let seatDelta = 0;
+      if (input.totalSeats !== undefined) {
+        const current = await EventModel.findOne({ _id: id, isArchived: false })
+          .session(session)
+          .select('totalSeats availableSeats version')
+          .lean()
+          .exec();
+
+        if (!current) {
+          return { status: 'not_found' };
+        }
+        if (current.version !== input.version) {
+          return { status: 'version_conflict' };
+        }
+
+        const soldSeats = current.totalSeats - current.availableSeats;
+        if (input.totalSeats < soldSeats) {
+          return { status: 'seats_below_sold', soldSeats };
+        }
+        seatDelta = input.totalSeats - current.totalSeats;
+      }
+
+      const fields: ConditionalUpdateParams['fields'] = {
+        ...(input.code !== undefined ? { code: input.code } : {}),
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.venue !== undefined ? { venue: input.venue } : {}),
+        ...(input.category !== undefined ? { category: input.category } : {}),
+        ...(input.startsAt !== undefined ? { startsAt: input.startsAt } : {}),
+        ...(input.price !== undefined ? { price: input.price } : {}),
+      };
+
+      const updated = await this.applyConditionalSeatAndFieldUpdate(id, {
+        expectedVersion: input.version,
+        seatDelta,
+        fields,
+        session,
+      });
+
+      if (updated) {
+        if (snapshotChanged) {
+          await BookingModel.updateMany(
+            { eventId: id },
+            {
+              $set: {
+                eventSnapshot: {
+                  code: updated.code,
+                  name: updated.name,
+                  venue: updated.venue,
+                  startsAt: updated.startsAt,
+                },
+              },
+            },
+            { session },
+          ).exec();
+        }
+        return { status: 'updated', event: updated };
+      }
+
+      const latest = await EventModel.findOne({ _id: id, isArchived: false })
+        .session(session)
         .select('totalSeats availableSeats version')
         .lean()
         .exec();
 
-      if (!current) {
+      if (!latest) {
         return { status: 'not_found' };
       }
-      if (current.version !== input.version) {
+      if (latest.version !== input.version) {
         return { status: 'version_conflict' };
       }
-
-      const soldSeats = current.totalSeats - current.availableSeats;
-      if (input.totalSeats < soldSeats) {
-        return { status: 'seats_below_sold', soldSeats };
-      }
-      seatDelta = input.totalSeats - current.totalSeats;
-    }
-
-    const fields: ConditionalUpdateParams['fields'] = {
-      ...(input.code !== undefined ? { code: input.code } : {}),
-      ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.venue !== undefined ? { venue: input.venue } : {}),
-      ...(input.category !== undefined ? { category: input.category } : {}),
-      ...(input.startsAt !== undefined ? { startsAt: input.startsAt } : {}),
-      ...(input.price !== undefined ? { price: input.price } : {}),
-    };
-
-    const updated = await this.applyConditionalSeatAndFieldUpdate(id, {
-      expectedVersion: input.version,
-      seatDelta,
-      fields,
+      const soldSeats = latest.totalSeats - latest.availableSeats;
+      return { status: 'seats_below_sold', soldSeats };
     });
-
-    if (updated) {
-      return { status: 'updated', event: updated };
-    }
-
-    const latest = await EventModel.findOne({ _id: id, isArchived: false })
-      .read('primary')
-      .select('totalSeats availableSeats version')
-      .lean()
-      .exec();
-
-    if (!latest) {
-      return { status: 'not_found' };
-    }
-    if (latest.version !== input.version) {
-      return { status: 'version_conflict' };
-    }
-    const soldSeats = latest.totalSeats - latest.availableSeats;
-    return { status: 'seats_below_sold', soldSeats };
   }
 
   async addSeats(id: string, seats: number): Promise<PublicEvent | null> {
@@ -324,5 +356,39 @@ export class MongooseEventRepository implements EventRepository {
       return null;
     }
     return this.applyConditionalSeatAndFieldUpdate(id, { seatDelta: seats });
+  }
+
+  async deleteOrArchive(id: string): Promise<DeleteOrArchiveResult> {
+    if (!isValidObjectId(id)) {
+      return 'not_found';
+    }
+
+    return withTransactionRetry(async (session) => {
+      const event = await EventModel.findById(id).session(session).select('_id').lean().exec();
+      if (!event) {
+        return 'not_found';
+      }
+
+      const hasConfirmed = await BookingModel.exists({
+        eventId: id,
+        status: 'confirmed',
+      }).session(session);
+      if (hasConfirmed) {
+        return 'has_confirmed_bookings';
+      }
+
+      const hasAnyBookings = await BookingModel.exists({ eventId: id }).session(session);
+      if (hasAnyBookings) {
+        await EventModel.updateOne(
+          { _id: id },
+          { $set: { isArchived: true }, $inc: { version: 1 } },
+          { session },
+        ).exec();
+        return 'archived';
+      }
+
+      await EventModel.deleteOne({ _id: id }, { session }).exec();
+      return 'deleted';
+    });
   }
 }

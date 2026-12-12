@@ -205,3 +205,17 @@ Run tests, lint, and typecheck. Report changed files and results.
 Follow the existing architecture and reuse previous modules. Do not implement booking cancellation or unrelated features.
 
 Run tests, lint, and typecheck. Report changed files and results.
+
+15-Implement **Phase 12: Booking Reads, Cancel & Snapshot/Delete Sync** from `ARCHITECTURE.md` only.
+
+1. Add an API to get the logged-in user's bookings.
+2. Add an API to get booking details.
+3. Implement booking cancellation.
+4. Restore event seat availability when a booking is cancelled.
+5. Keep booking event snapshots synchronized when event details change.
+6. Handle event deletion and booking references as defined in the architecture.
+7. Add tests for booking reads, cancellation, seat restoration, snapshot updates, and event deletion.
+
+Follow the existing architecture and reuse previous modules. Do not add unrelated features.
+
+Run tests, lint, and typecheck. Report changed files and results.

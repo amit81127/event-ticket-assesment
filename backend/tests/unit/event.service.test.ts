@@ -29,6 +29,7 @@ function createStubRepo(overrides: Partial<EventRepository> = {}): EventReposito
     create: vi.fn(),
     updateWithVersion: vi.fn(),
     addSeats: vi.fn(),
+    deleteOrArchive: vi.fn(),
     ...overrides,
   };
 }
