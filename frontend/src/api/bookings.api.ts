@@ -1,5 +1,11 @@
-import { apiPost } from './client';
-import type { BookingRecord } from './types';
+import { apiGet, apiPost } from './client';
+import type { BookingRecord, BookingStatus, PaginatedResponse } from './types';
+
+export interface MyBookingsParams {
+  cursor?: string;
+  limit?: number;
+  status?: BookingStatus;
+}
 
 export async function bookEvent(
   eventId: string,
@@ -11,5 +17,27 @@ export async function bookEvent(
     { tickets },
     { idempotencyKey },
   );
+  return data.booking;
+}
+
+export function fetchMyBookings(
+  params: MyBookingsParams = {},
+): Promise<PaginatedResponse<BookingRecord>> {
+  return apiGet<PaginatedResponse<BookingRecord>>('/bookings/me', {
+    params: {
+      ...(params.cursor ? { cursor: params.cursor } : {}),
+      ...(params.limit !== undefined ? { limit: params.limit } : {}),
+      ...(params.status ? { status: params.status } : {}),
+    },
+  });
+}
+
+export async function fetchBookingById(bookingId: string): Promise<BookingRecord> {
+  const data = await apiGet<{ booking: BookingRecord }>(`/bookings/${bookingId}`);
+  return data.booking;
+}
+
+export async function cancelBooking(bookingId: string): Promise<BookingRecord> {
+  const data = await apiPost<{ booking: BookingRecord }>(`/bookings/${bookingId}/cancel`);
   return data.booking;
 }

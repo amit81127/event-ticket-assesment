@@ -10,6 +10,8 @@ import { HomePage } from './pages/HomePage';
 
 const PlaceholderPage = lazy(() => import('./pages/PlaceholderPage'));
 const EventDetailPage = lazy(() => import('./pages/EventDetailPage'));
+const MyBookingsPage = lazy(() => import('./pages/MyBookingsPage'));
+const BookingDetailPage = lazy(() => import('./pages/BookingDetailPage'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
 
@@ -26,12 +28,8 @@ export function AppRoutes() {
           <Route path="register" element={<RegisterPage />} />
 
           <Route element={<RequireAuth />}>
-            <Route
-              path="bookings"
-              element={
-                <PlaceholderPage title="My Bookings" description="Bookings view coming soon." />
-              }
-            />
+            <Route path="bookings" element={<MyBookingsPage />} />
+            <Route path="bookings/:id" element={<BookingDetailPage />} />
           </Route>
 
           <Route element={<RequireRole allowedRoles={['admin']} />}>
