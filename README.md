@@ -1,5 +1,6 @@
 # Event Ticket Booking System
-
+Admin panel -> email-> admin123@gmail.com
+               password -> admin123
 Full-stack event ticketing application built with React, TypeScript, Vite, Tailwind CSS, GSAP, TanStack Query, Node.js, Express 5, MongoDB (Mongoose Replica Set Transactions), Cloudinary, and Zod.
 
 - **Frontend Deployment:** Vercel (`frontend/`)
